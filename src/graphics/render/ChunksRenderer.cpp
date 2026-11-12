@@ -337,25 +337,6 @@ void ChunksRenderer::drawChunks(
             continue;
         }
 
-        if (culling) {
-            const auto& meshAABB = mesh.meshAABB;
-            auto aabbMin = meshAABB.min();
-            auto aabbMax = meshAABB.max();
-
-            glm::vec3 min(
-                cx * CHUNK_W + std::min(0.0f, aabbMin.x),
-                chunk->bottom,
-                cz * CHUNK_D + std::min(0.0f, aabbMin.z)
-            );
-            glm::vec3 max(
-                cx * CHUNK_W + aabbMax.x, chunk->top, cz * CHUNK_D + aabbMax.z
-            );
-
-            if (!frustum.isBoxVisible(min, max)) {
-                continue;
-            }
-        }
-
         glm::vec3 coord(
             chunk->x * CHUNK_W + 0.5f, 0.5f, chunk->z * CHUNK_D + 0.5f
         );
