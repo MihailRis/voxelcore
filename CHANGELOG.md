@@ -1,4 +1,4 @@
-# 0.33 - 2026.11.xx
+# 0.33 - 2026.11.29
 
 [Documentation](https://github.com/MihailRis/VoxelEngine-Cpp/tree/release-0.33/doc/en/main-page.md) for 0.33
 
