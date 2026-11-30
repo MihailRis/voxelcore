@@ -15,13 +15,13 @@
 
 ```sh
 su -
-apt-get install libglfw3-devel libGLEW-devel libglm-devel libpng-devel libvorbis-devel libopenal-devel libluajit-devel libstdc++13-devel-static libcurl-devel libfreetype-devel libssl-devel
+apt-get install sdl3-devel libGLEW-devel libglm-devel libpng-devel libvorbis-devel libopenal-devel libluajit-devel libstdc++13-devel-static libcurl-devel libfreetype-devel libssl-devel
 ```
 
 #### Debian based distros
 
 ```sh
-sudo apt install libglfw3 libglfw3-dev libglew-dev libglm-dev libpng-dev libopenal-dev libluajit-5.1-dev libvorbis-dev libcurl4-openssl-dev libssl-dev libfreetype6-dev
+sudo apt install sdl3 libglfw3-dev libglew-dev libglm-dev libpng-dev libopenal-dev libluajit-5.1-dev libvorbis-dev libcurl4-openssl-dev libssl-dev libfreetype6-dev
 ```
 
 > [!TIP]
@@ -35,13 +35,13 @@ sudo apt install libglfw3 libglfw3-dev libglew-dev libglm-dev libpng-dev libopen
 #### RHEL based distros
 
 ```sh
-sudo dnf install glfw-devel glew-devel glm-devel libpng-devel libvorbis-devel openal-soft-devel luajit-devel libcurl-devel libfreetype-devel openssl-devel
+sudo dnf install SDL3-devel glew-devel glm-devel libpng-devel libvorbis-devel openal-soft-devel luajit-devel libcurl-devel libfreetype-devel openssl-devel
 ```
 
 #### Arch based distros
 
 ```sh
-sudo pacman -S glfw glew glm libpng libvorbis openal luajit curl freetype2 openssl
+sudo pacman -S sdl3 glew glm libpng libvorbis openal luajit curl freetype2 openssl
 ```
 
 ### Building engine with CMake
@@ -65,7 +65,7 @@ cmake --build . --parallel
 ### Install libraries
 
 ```sh
-brew install glfw glew glm libpng libvorbis lua luajit libcurl openal-soft freetype
+brew install sdl3 glew glm libpng libvorbis lua luajit libcurl openal-soft freetype
 ```
 
 > [!TIP]

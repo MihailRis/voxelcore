@@ -32,7 +32,7 @@ jobs:
           VCPKG_ROOT: ${{ github.workspace }}/vcpkg
         run: |
           cmake --preset default-vs-msvc-windows
-          cmake --build --preset default-vs-msvc-windows --config RelWithDebInfo
+          cmake --build --preset default-vs-msvc-windows --config RelWithDebInfo -j4
       - name: Run tests
         run: ctest --preset default-vs-msvc-windows
       - name: Run engine tests

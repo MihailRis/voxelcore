@@ -28,7 +28,7 @@ jobs:
 
       - name: Install dependencies from brew
         run: |
-          brew install glfw glew libpng openal-soft luajit libvorbis googletest glm freetype
+          brew install sdl3 glew libpng openal-soft luajit libvorbis googletest glm freetype
 
       - name: Configure
         run: |
@@ -38,7 +38,7 @@ jobs:
 
       - name: Build
         run: |
-          cmake --build build -t install
+          cmake --build build -t install -j4
 
       - name: Make fix_dylibs.sh executable
         run: chmod +x dev/fix_dylibs.sh

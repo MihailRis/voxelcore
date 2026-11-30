@@ -28,7 +28,7 @@
 
           buildInputs = with pkgs; [
             glm
-            glfw
+            sdl3
             glew
             zlib
             libpng
@@ -43,7 +43,7 @@
           ];
 
           packages = with pkgs; [
-            glfw
+            sdl3
             mesa
             freeglut
           ];

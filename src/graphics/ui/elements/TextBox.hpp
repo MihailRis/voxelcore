@@ -90,6 +90,8 @@ namespace gui {
 
         void refreshLabel();
 
+        void defocus();
+
         void onInput();
 
         void refreshSyntax();

@@ -28,6 +28,7 @@ find_package(CURL REQUIRED)
 find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
 find_package(glfw3 REQUIRED)
 find_package(Freetype REQUIRED)
+find_package(SDL3 CONFIG REQUIRED)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     find_package(vorbis REQUIRED)
@@ -78,7 +79,7 @@ target_include_directories(VoxelCoreSrc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(
     VoxelCoreSrc
-    PRIVATE glfw
+    PRIVATE SDL3::SDL3
             OpenGL::GL
             GLEW::GLEW
             ZLIB::ZLIB
