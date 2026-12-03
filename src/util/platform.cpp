@@ -5,6 +5,7 @@
 #include <iostream>
 #include <sstream>
 #include <thread>
+#include <cctype>
 
 #include "stringutil.hpp"
 #include "typedefs.hpp"
@@ -42,6 +43,45 @@ namespace platform::internal {
 }
 
 static debug::Logger logger("platform");
+
+bool platform::is_web_url(std::string_view url) {
+    size_t prefixLen;
+    auto startsWith = [&url](std::string_view prefix) {
+        if (url.size() < prefix.size()) return false;
+        for (size_t i = 0; i < prefix.size(); i++) {
+            if (std::tolower(static_cast<unsigned char>(url[i])) != prefix[i]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    if (startsWith("https://")) {
+        prefixLen = 8;
+    } else if (startsWith("http://")) {
+        prefixLen = 7;
+    } else {
+        return false;
+    }
+    if (url.size() == prefixLen) {
+        return false;
+    }
+    char first = url[prefixLen];
+    if (first == '/' || first == '\\' || first == '?' || first == '#') {
+        return false;
+    }
+    for (char c : url) {
+        auto uc = static_cast<unsigned char>(c);
+        if (uc <= 0x20 || uc == 0x7F) {
+            return false;
+        }
+        switch (c) {
+            case '"': case '\\': case '`': case '<': case '>':
+            case '^': case '{': case '}': case '|':
+                return false;
+        }
+    }
+    return true;
+}
 
 #ifdef _WIN32
 void platform::configure_encoding() {
@@ -88,7 +128,10 @@ int platform::get_process_id() {
 }
 
 bool platform::open_url(const std::string& url) {
-    if (url.empty()) return false;
+    if (!is_web_url(url)) {
+        logger.error() << "refusing to open non-http(s) url: " << url;
+        return false;
+    }
     int wlen = MultiByteToWideChar(CP_UTF8, 0, url.c_str(), -1, nullptr, 0);
     if (wlen <= 0) return false;
 
@@ -131,30 +174,33 @@ int platform::get_process_id() {
 }
 
 bool platform::open_url(const std::string& url) {
-    if (url.empty()) return false;
-
+    if (!is_web_url(url)) {
+        logger.error() << "non-http(s) url passed: " << url;
+        return false;
+    }
 #ifdef __APPLE__
-    auto cmd = "open " + util::quote(url);
-    if (int res = system(cmd.c_str())) {
-        logger.warning() << "'" << cmd << "' returned code " << res;
-    } else {
-        return false;
-    }
-#elif defined(_WIN32)
-    auto res = ShellExecuteW(nullptr, L"open", util::quote(url).c_str(), nullptr, nullptr, SW_SHOWDEFAULT);
-    if (res <= 32) {
-        logger.warning() << "'open' returned code " << res;
-    } else {
-        return false;
-    }
+    const char* opener = "open";
 #else
-    auto cmd = "xdg-open " + util::quote(url);
-    if (int res = system(cmd.c_str())) {
-        logger.warning() << "'" << cmd << "' returned code " << res;
-    } else {
+    const char* opener = "xdg-open";
+#endif
+    pid_t pid = fork();
+    if (pid < 0) {
+        logger.error() << "fork failed: " << std::strerror(errno);
         return false;
     }
-#endif
+    if (pid == 0) {
+        execlp(opener, opener, url.c_str(), static_cast<char*>(nullptr));
+        _exit(127);
+    }
+    int status = 0;
+    if (waitpid(pid, &status, 0) < 0) {
+        return false;
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        logger.warning() << "'" << opener << "' returned code "
+                         << (WIFEXITED(status) ? WEXITSTATUS(status) : -1);
+        return false;
+    }
     return true;
 }
 #endif // _WIN32

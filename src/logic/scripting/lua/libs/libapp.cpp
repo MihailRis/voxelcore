@@ -214,7 +214,10 @@ static int l_open_folder(lua::State* L) {
 
 /// @brief Open URL in default browser with confirmation dialog
 static int l_open_url(lua::State* L) {
-    auto url = lua::require_string(L, 1);
+    std::string url = lua::require_string(L, 1);
+    if (!platform::is_web_url(url)) {
+        throw std::runtime_error("only HTTP/HTTPS urls are allowed");
+    }
 
     std::wstring msg = langs::get(L"Are you sure you want to open the link:") +
                        L"\n" + util::str2wstr_utf8(url) +
