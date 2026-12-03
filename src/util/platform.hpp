@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 #include <memory>
 #include <filesystem>
@@ -26,7 +27,9 @@ namespace platform {
         std::filesystem::path outputFile,
         bool subProcess
     );
-    /// @brief Open URL in web browser 
+    /// @brief Check that url is an absolute http:// or https:// link
+    bool is_web_url(std::string_view url);
+    /// @brief Open http(s) URL in web browser, other urls are rejected
     bool open_url(const std::string& url);
     /// @brief Check if stdin has input
     bool stdin_has_data();
