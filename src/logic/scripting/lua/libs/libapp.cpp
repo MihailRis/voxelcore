@@ -220,8 +220,8 @@ static int l_open_url(lua::State* L) {
     }
 
     std::wstring msg = langs::get(L"Are you sure you want to open the link:") +
-                       L"\n" + util::str2wstr_utf8(url) +
-                       std::wstring(L"?");
+                       L"\n***" + util::str2wstr_utf8(url) +
+                       std::wstring(L"*** ?");
 
     auto menu = engine->getGUI().getMenu();
 
