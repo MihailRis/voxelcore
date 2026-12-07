@@ -33,14 +33,50 @@ static int l_is_enabled(lua::State* L) {
     return lua::pushboolean(L, false);
 }
 
+// Кладёт на стек массив векторов {x, y, z}.
+static void push_positions(lua::State* L, const std::vector<glm::ivec3>& list) {
+    lua::createtable(L, list.size(), 0);
+    for (size_t i = 0; i < list.size(); i++) {
+        lua::pushvec3(L, list[i]);
+        lua::rawseti(L, i + 1);
+    }
+}
+
+// Формат маршрута (обратно совместим):
+//   route[i]            - позиция узла (vec3), как раньше
+//   route.total_visited - как раньше
+//   route.breaks_used   - сколько блоков нужно сломать на всём маршруте
+//   route.places_used   - сколько блоков нужно поставить
+//   route.actions[i]    - только для узлов, где есть действия:
+//                         { breaks = {{x,y,z}, ...}, places = {{x,y,z}, ...} }
+//                         индекс i тот же, что у route[i]
 static int push_route(lua::State* L, const voxels::Route& route) {
-    lua::createtable(L, route.nodes.size(), 1);
+    lua::createtable(L, route.nodes.size(), 4);
     for (int i = 0; i < route.nodes.size(); i++) {
         lua::pushvec3(L, route.nodes[i].pos);
         lua::rawseti(L, i + 1);
     }
     lua::pushinteger(L, route.totalVisited);
     lua::setfield(L, "total_visited");
+    lua::pushinteger(L, route.breaksUsed);
+    lua::setfield(L, "breaks_used");
+    lua::pushinteger(L, route.placesUsed);
+    lua::setfield(L, "places_used");
+
+    lua::createtable(L, 0, 0);
+    for (int i = 0; i < route.nodes.size(); i++) {
+        const auto& node = route.nodes[i];
+        if (node.breaks.empty() && node.places.empty()) {
+            continue;
+        }
+        lua::createtable(L, 0, 2);
+        push_positions(L, node.breaks);
+        lua::setfield(L, "breaks");
+        push_positions(L, node.places);
+        lua::setfield(L, "places");
+        lua::rawseti(L, i + 1);
+    }
+    lua::setfield(L, "actions");
     return 1;
 }
 
@@ -114,6 +150,41 @@ static int l_set_height(lua::State* L) {
     return 0;
 }
 
+// set_max_drop(agent, blocks) - на сколько блоков можно спрыгнуть вниз
+static int l_set_max_drop(lua::State* L) {
+    if (auto agent = get_agent(L)) {
+        agent->setMaxDrop(lua::tointeger(L, 2));
+    }
+    return 0;
+}
+
+// set_drop_limit(agent, block_id, limit)
+// block_id - runtime-индекс блока, НА КОТОРЫЙ приземляется агент.
+// limit = -1 - безопасно с любой высоты (до 32 блоков), N > 0 - частично
+// безопасно (до N блоков), 0 - спрыгивать на этот блок нельзя.
+static int l_set_drop_limit(lua::State* L) {
+    if (auto agent = get_agent(L)) {
+        agent->setDropLimit(lua::tointeger(L, 2), lua::tointeger(L, 3));
+    }
+    return 0;
+}
+
+static int l_remove_drop_limit(lua::State* L) {
+    if (auto agent = get_agent(L)) {
+        return lua::pushboolean(
+            L, agent->removeDropLimit(lua::tointeger(L, 2))
+        );
+    }
+    return lua::pushboolean(L, false);
+}
+
+static int l_clear_drop_limits(lua::State* L) {
+    if (auto agent = get_agent(L)) {
+        agent->clearDropLimits();
+    }
+    return 0;
+}
+
 static int l_avoid_tag(lua::State* L) {
     if (auto agent = get_agent(L)) {
         int index =
@@ -125,6 +196,54 @@ static int l_avoid_tag(lua::State* L) {
             }
             agent->avoidTags.insert({index, cost});
         }
+    }
+    return 0;
+}
+
+// set_break_obstacles(agent, enabled, cost, max_breaks)
+// Все аргументы обязательны. max_breaks = -1 - без лимита.
+static int l_set_break_obstacles(lua::State* L) {
+    if (auto agent = get_agent(L)) {
+        agent->setBreakObstacles(
+            lua::toboolean(L, 2), lua::tointeger(L, 3), lua::tointeger(L, 4)
+        );
+    }
+    return 0;
+}
+
+// set_place_blocks(agent, enabled, cost, max_places)
+// Все аргументы обязательны. max_places = -1 - без лимита.
+static int l_set_place_blocks(lua::State* L) {
+    if (auto agent = get_agent(L)) {
+        agent->setPlaceBlocks(
+            lua::toboolean(L, 2), lua::tointeger(L, 3), lua::tointeger(L, 4)
+        );
+    }
+    return 0;
+}
+
+// set_break_weight(agent, block_id, weight)
+// block_id - runtime-индекс блока (block.index("pack:name")).
+// weight < 0 - этот блок ломать нельзя.
+static int l_set_break_weight(lua::State* L) {
+    if (auto agent = get_agent(L)) {
+        agent->setBreakWeight(lua::tointeger(L, 2), lua::tointeger(L, 3));
+    }
+    return 0;
+}
+
+static int l_remove_break_weight(lua::State* L) {
+    if (auto agent = get_agent(L)) {
+        return lua::pushboolean(
+            L, agent->removeBreakWeight(lua::tointeger(L, 2))
+        );
+    }
+    return lua::pushboolean(L, false);
+}
+
+static int l_clear_break_weights(lua::State* L) {
+    if (auto agent = get_agent(L)) {
+        agent->clearBreakWeights();
     }
     return 0;
 }
@@ -142,5 +261,14 @@ const luaL_Reg pathfindinglib[] = {
     {"set_width", lua::wrap<l_set_width>},
     {"set_height", lua::wrap<l_set_height>},
     {"avoid_tag", lua::wrap<l_avoid_tag>},
+    {"set_max_drop", lua::wrap<l_set_max_drop>},
+    {"set_drop_limit", lua::wrap<l_set_drop_limit>},
+    {"remove_drop_limit", lua::wrap<l_remove_drop_limit>},
+    {"clear_drop_limits", lua::wrap<l_clear_drop_limits>},
+    {"set_break_obstacles", lua::wrap<l_set_break_obstacles>},
+    {"set_place_blocks", lua::wrap<l_set_place_blocks>},
+    {"set_break_weight", lua::wrap<l_set_break_weight>},
+    {"remove_break_weight", lua::wrap<l_remove_break_weight>},
+    {"clear_break_weights", lua::wrap<l_clear_break_weights>},
     {nullptr, nullptr}
 };
