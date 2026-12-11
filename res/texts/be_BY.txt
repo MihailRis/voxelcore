@@ -2,6 +2,7 @@
 Yes=Так
 No=Не
 Ok=Ок
+OK=Ок
 Cancel=Скасаваць
 Back=Назад
 Continue=Працягнуць
@@ -38,10 +39,14 @@ error.dependency-version-not-met=Версія залежнасці не адпа
 pack.remove-confirm=Выдаліць увесь кантэнт, які пастаўляецца пакетам/пакетамі, са свету (беззваротна)?
 
 # Падказкі
+audio.acoustic-effects.tooltip=Акустычныя эфекты могуць не падтрымлівацца вашай сістэмай
+audio.recording-enabled.tooltip=Уключае функцыі запісу гуку
+graphics.enable-fog.tooltip=Уключае туман
 graphics.gamma.tooltip=Крывая яркасці асвятлення
 graphics.backlight.tooltip=Падсветка, якая прадухіляе поўную цемру
 graphics.dense-render.tooltip=Уключае празрыстасць блокаў, такіх як лісце.
 graphics.soft-lighting.tooltip=Уключае мяккае асвятленне ў блоках
+graphics.advanced-render.tooltip=Выкарыстоўваць графічны канвеер, які падтрымлівае прасунутыя эфекты, такія як цені і SSAO
 
 # Меню
 menu.Apply=Ужыць
@@ -49,6 +54,7 @@ menu.Audio=Гук
 menu.Back to Main Menu=Вярнуцца ў Меню
 menu.Scripts=Сцэнарыі
 menu.Content Error=Памылка Кантэнту
+menu.Assets Load Error=Памылка Загрузкі Рэсурсаў
 menu.Content=Кантэнт
 menu.Continue=Працягнуць
 menu.Controls=Кіраванне
@@ -77,6 +83,8 @@ world.upgrade-request=Фармат свету састарэў! Канверта
 world.convert-with-loss=Канвертаваць свет з стратамі?
 world.convert-block-layouts=Ёсць змены ў палях блокаў! Канвертаваць свет?
 world.delete-confirm=Выдаліць свет беззваротна?
+world.Delete Content=Выдаліць кантэнт
+world.delete-content-confirm=Выдаліць адсутны кантэнт са свету __**(беззваротна)**__?
 
 # Налады
 settings.Ambient=Фон
@@ -86,6 +94,7 @@ settings.Soft lighting=Мяккае асвятленне
 settings.Camera Shaking=Труска камеры
 settings.Camera Inertia=Інэрцыя камеры
 settings.Camera FOV Effects=Эфекты поля зроку
+settings.Fog=Туман
 settings.Fog Curve=Крывая туману
 settings.FOV=Поле зроку
 settings.Fullscreen=Поўны экран
@@ -100,6 +109,7 @@ settings.Music=Музыка
 settings.Regular Sounds=Звычайныя гукі
 settings.UI Sounds=Гукі інтэрфейсу
 settings.V-Sync=Вертыкальная сінхранізацыя
+V-Sync=Вертыкальная сінхранізацыя
 settings.Key=Кнопка
 settings.Controls Search Mode=Пошук па прывязанай кнопцы кіравання
 settings.Limit Background FPS=Абмежаваць фонавую частату кадраў
@@ -109,7 +119,10 @@ settings.Conflict=Знойдзены магчымыя канфлікты
 settings.Windowed=Ваконны
 settings.Borderless=Безрамкавы
 settings.Microphone=Мікрафон
+settings.Microphone access=Доступ да мікрафона
 settings.microphone.None=Няма
+settings.Clouds quality=Якасць аблокаў
+settings.Acoustic effects=Акустычныя эфекты
 
 # Кіраванне
 chunks.reload=Перазагрузіць чанкі
@@ -130,6 +143,7 @@ player.destroy=Зламаць
 player.build=Паставіць блок
 player.fast_interaction=Паскоранае ўзаемадзеянне
 player.flight=Палёт
+player.noclip=Без сутыкненняў
 player.drop=Выкінуць прадмет
 camera.zoom=Прыбліжэнне
 camera.mode=Змяніць рэжым камеры
