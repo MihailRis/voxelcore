@@ -20,6 +20,12 @@ namespace platform {
     int get_process_id();
     /// @brief Get current process running executable path  
     std::filesystem::path get_executable_path();
+    /// @brief Get resources folder of the macOS application bundle
+    /// @return empty path if the engine is not running from a bundle
+    std::filesystem::path get_bundle_resources_path();
+    /// @brief Get folder for user files of the macOS application bundle
+    /// @return empty path on other platforms
+    std::filesystem::path get_app_data_path();
     /// @brief Run a separate engine instance with specified arguments
     std::unique_ptr<SystemProcess> new_engine_instance(
         const std::vector<std::string>& args,

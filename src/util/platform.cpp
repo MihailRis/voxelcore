@@ -1,6 +1,7 @@
 #include "platform.hpp"
 
 #include <time.h>
+#include <cctype>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -39,6 +40,10 @@ using namespace std::literals;
 
 namespace platform::internal {
     std::filesystem::path get_executable_path();
+#ifdef __APPLE__
+    std::filesystem::path get_home_path();
+    std::string get_preferred_locale();
+#endif
 }
 
 static debug::Logger logger("platform");
@@ -110,6 +115,14 @@ void platform::configure_encoding() {
 std::string platform::detect_locale() {
     const char* const programLocaleName = setlocale(LC_ALL, nullptr);
     const char* const preferredLocaleName = setlocale(LC_ALL, "");
+#ifdef __APPLE__
+    // Apps started from Finder or Dock have no locale in the environment
+    if (!preferredLocaleName || !std::islower(preferredLocaleName[0])) {
+        setlocale(LC_ALL, "C");
+        auto locale = platform::internal::get_preferred_locale();
+        return locale.empty() ? langs::FALLBACK_DEFAULT : locale;
+    }
+#endif
     if (programLocaleName && preferredLocaleName) {
         setlocale(LC_ALL, programLocaleName);
 
@@ -221,6 +234,28 @@ std::filesystem::path platform::get_executable_path() {
         ));
     }
     throw std::runtime_error("could not get executable path");
+#endif
+}
+
+std::filesystem::path platform::get_bundle_resources_path() {
+#ifdef __APPLE__
+    // <name>.app/Contents/MacOS/<executable>
+    auto folder = get_executable_path().parent_path();
+    auto contents = folder.parent_path();
+    if (folder.filename() == "MacOS" && contents.filename() == "Contents" &&
+        std::filesystem::is_regular_file(contents / "Info.plist")) {
+        return contents / "Resources";
+    }
+#endif
+    return std::filesystem::path();
+}
+
+std::filesystem::path platform::get_app_data_path() {
+#ifdef __APPLE__
+    return platform::internal::get_home_path() / "Library" /
+           "Application Support" / "VoxelCore";
+#else
+    return std::filesystem::path();
 #endif
 }
 
