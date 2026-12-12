@@ -8,6 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 execute_process(COMMAND ${CMAKE_COMMAND} --version)
 
 option(VOXELENGINE_BUILD_APPDIR "Pack linux build" OFF)
+option(VOXELENGINE_BUILD_MACOS_APP "Build macOS application bundle" OFF)
 option(VOXELENGINE_BUILD_TESTS "Build tests" OFF)
 
 add_compile_definitions(VC_BUILD_NAME="${VC_BUILD_NAME}")
@@ -41,6 +42,13 @@ if(VOXELENGINE_BUILD_APPDIR)
     include(${CMAKE_CURRENT_SOURCE_DIR}/dev/cmake/BuildAppdir.cmake)
 endif()
 
+set(VOXELENGINE_RES_DIR $<TARGET_FILE_DIR:VoxelCore>/res)
+if(APPLE AND VOXELENGINE_BUILD_MACOS_APP)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/dev/cmake/BuildMacApp.cmake)
+    set(VOXELENGINE_RES_DIR
+        $<TARGET_BUNDLE_CONTENT_DIR:VoxelCore>/Resources/res)
+endif()
+
 target_link_libraries(VoxelCore PRIVATE VoxelCoreSrc
                                           $<$<PLATFORM_ID:Windows>:winmm>)
 
@@ -51,7 +59,7 @@ add_custom_command(
     TARGET VoxelCore
     POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-            ${CMAKE_CURRENT_SOURCE_DIR}/res $<TARGET_FILE_DIR:VoxelCore>/res)
+            ${CMAKE_CURRENT_SOURCE_DIR}/res ${VOXELENGINE_RES_DIR})
 
 if(VOXELENGINE_BUILD_TESTS)
     enable_testing()

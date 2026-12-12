@@ -13,7 +13,7 @@ function build {
     mkdir -p build
     cd build
     cmake -DCMAKE_BUILD_TYPE=Release ..
-    cmake --build . -j$(nproc)
+    cmake --build . -j$(nproc 2>/dev/null || sysctl -n hw.ncpu)
     cd ..
 }
 

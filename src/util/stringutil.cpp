@@ -9,6 +9,12 @@
 #include <sstream>
 #include <stdexcept>
 
+#ifdef __APPLE__
+#include <cerrno>
+#include <cstdlib>
+#include <xlocale.h>
+#endif
+
 static std::locale get_utf8_locale() {
     std::vector<std::string> candidates = {
         "C.UTF-8",
@@ -520,11 +526,21 @@ double util::parse_double(const std::string& str) {
     if (begin != end && *begin == '+') {
         begin++;
     }
+#ifdef __APPLE__
+    // std::from_chars for floating-point numbers requires macOS 26
+    char* parsed_end = nullptr;
+    errno = 0;
+    const double d = strtod_l(begin, &parsed_end, LC_C_LOCALE);
+    if (parsed_end == begin || (errno == ERANGE && std::isinf(d))) {
+        throw std::runtime_error("invalid number format");
+    }
+#else
     double d = 0.0;
     const auto result = std::from_chars(begin, end, d);
     if (result.ec != std::errc()) {
         throw std::runtime_error("invalid number format");
     }
+#endif
     return d;
 }
 
