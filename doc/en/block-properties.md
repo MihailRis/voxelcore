@@ -1,5 +1,23 @@
 # Block properties
 
+## Inheritance
+
+### *parent*
+
+Specifies another block definition to inherit properties from. The value must be a full block id in `pack:block_name` format:
+
+```json
+{
+    "parent": "base:abstract_stairs",
+    "texture": "brick",
+    "rotation": "stairs"
+}
+```
+
+The parent must be loaded before the child. The engine copies the parent's properties, and properties explicitly specified by the child override them. Custom properties and tags follow the same inheritance rules: custom properties missing from the child are taken from the parent, while child values take precedence.
+
+A block can have only one direct parent. Parent chains are allowed; a definition loads properties from its parent, which may itself have a parent.
+
 ## Visual & Audio
 
 ### *texture*
@@ -372,11 +390,17 @@ To generate loot, the function `block_loot(block_id: int)` in the `base:util` mo
 
 ## Other properties
 
+### *abstract*
+
+An abstract block is used as a basis for defining blocks of the same type through inheritance (the `parent` property) (example: stairs). 
+As in the case of `hidden=true`, the item for the block is not generated.
+Unlike `hidden`, the property is not inherited.
+
 ### *script-name*
 
 Used to specify block script name (to reuse one script to multiple blocks). Name must not contain `packid:scripts/` and extension. Just name.
 
-### Tick Interval - *tick-interval*
+### *tick-interval*
 
 The interval in ticks (1/20th of a second). A value of 20 results in an on_block_tick call interval of one second.
 
@@ -412,4 +436,4 @@ Block tags can also be added from other packs using the `your_pack:tags.toml` fi
 "other_prefix:other_tag_name" = [
     # ...
 ]
-``
+```

@@ -6,7 +6,7 @@
 #include <string>
 
 inline constexpr int ENGINE_VERSION_MAJOR = 0;
-inline constexpr int ENGINE_VERSION_MINOR = 33;
+inline constexpr int ENGINE_VERSION_MINOR = 34;
 #ifdef VC_VERSION_PATCH
 inline constexpr int ENGINE_VERSION_PATCH = VC_VERSION_PATCH;
 #else
