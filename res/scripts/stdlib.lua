@@ -237,18 +237,22 @@ end
 function start_coroutine(chunk, name)
     local co = coroutine.create(function()
         local status, error = xpcall(chunk, function(err)
-            local fullmsg = "error: "..string.match(err, ": (.+)").."\n"..debug.traceback()
+            local fullmsg = "error: "
+                .. string.match(err, ": (.+)") .. "\n"
+                .. debug.traceback()
             if vc.is_headless() then
                 return fullmsg
             end
             gui.alert(fullmsg, function()
-                if world.is_open() then
-                    __app.close_world()
-                else
-                    __app.reset_content()
-                    menu:reset()
-                    menu.page = "main"
-                end
+                time.post_runnable(function()
+                    if world.is_open() then
+                        __app.close_world()
+                    else
+                        __app.reset_content()
+                        menu:reset()
+                        menu.page = "main"
+                    end
+                end)
             end)
             return fullmsg
         end)
