@@ -264,6 +264,9 @@ function __load_script(path, nocache, env)
         return package.loaded[path]
     end
     if not file.isfile(path) then
+        if not file.exists(packname..":") then
+            error("entry-point '"..packname.."' does not exist")
+        end
         error("script '"..filename.."' not found in '"..packname.."'")
     end
 
