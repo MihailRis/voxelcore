@@ -189,6 +189,11 @@ function __vc_internals.get_pack_env(packid)
 end
 __vc__pack_envs = nil
 
+local _load = load
+load = function(chunk, chunkname, _, env)
+    return _load(chunk, chunkname, "t", env)
+end
+
 function reload_module(name)
     local prefix, name = parse_path(name)
     local path = prefix..":modules/"..name..".lua"
@@ -264,6 +269,9 @@ function __load_script(path, nocache, env)
         return package.loaded[path]
     end
     if not file.isfile(path) then
+        if not file.exists(packname..":") then
+            error("entry-point '"..packname.."' does not exist")
+        end
         error("script '"..filename.."' not found in '"..packname.."'")
     end
 
