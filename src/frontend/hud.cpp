@@ -271,7 +271,7 @@ void Hud::processInput(bool visible) {
         setPause(true);
     }
     const auto& bindings = input.getBindings();
-    if (!pause && visible && bindings.jactive(BIND_HUD_INVENTORY)) {
+    if (!menu.hasOpenPage() && visible && bindings.jactive(BIND_HUD_INVENTORY)) {
         if (inventoryOpen) {
             closeInventory();
         } else {
