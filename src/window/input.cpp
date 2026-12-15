@@ -3,73 +3,76 @@
 #include "debug/Logger.hpp"
 #include "util/stringutil.hpp"
 #include "data/dv.hpp"
+#include "detail/sdl_keycodes.hpp"
 
-#include <GLFW/glfw3.h>
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <unordered_map>
 
-#ifdef _WIN32
-#include <windows.h>
-#endif  // _WIN32
-
 static debug::Logger logger("input");
 
+template <typename T>
+static constexpr int to_int(T code) {
+    return static_cast<int>(code);
+}
+
 static std::unordered_map<std::string, int> keycodes {
-    {"enter", GLFW_KEY_ENTER},
-    {"space", GLFW_KEY_SPACE},
-    {"backspace", GLFW_KEY_BACKSPACE},
-    {"caps-lock", GLFW_KEY_CAPS_LOCK},
-    {"escape", GLFW_KEY_ESCAPE},
-    {"delete", GLFW_KEY_DELETE},
-    {"home", GLFW_KEY_HOME},
-    {"end", GLFW_KEY_END},
-    {"tab", GLFW_KEY_TAB},
-    {"insert", GLFW_KEY_INSERT},
-    {"page-down", GLFW_KEY_PAGE_DOWN},
-    {"page-up", GLFW_KEY_PAGE_UP},
-    {"left-shift", GLFW_KEY_LEFT_SHIFT},
-    {"right-shift", GLFW_KEY_RIGHT_SHIFT},
-    {"left-ctrl", GLFW_KEY_LEFT_CONTROL},
-    {"right-ctrl", GLFW_KEY_RIGHT_CONTROL},
-    {"left-alt", GLFW_KEY_LEFT_ALT},
-    {"right-alt", GLFW_KEY_RIGHT_ALT},
-    {"left-super", GLFW_KEY_LEFT_SUPER},
-    {"right-super", GLFW_KEY_RIGHT_SUPER},
-    {"grave-accent", GLFW_KEY_GRAVE_ACCENT},
-    {"minus", GLFW_KEY_MINUS},
-    {"equal", GLFW_KEY_EQUAL},
-    {"left-bracket", GLFW_KEY_LEFT_BRACKET},
-    {"right-bracket", GLFW_KEY_RIGHT_BRACKET},
-    {"backslash", GLFW_KEY_BACKSLASH},
-    {"semicolon", GLFW_KEY_SEMICOLON},
-    {"apostrophe", GLFW_KEY_APOSTROPHE},
-    {"comma", GLFW_KEY_COMMA},
-    {"period", GLFW_KEY_PERIOD},
-    {"slash", GLFW_KEY_SLASH},
-    {"left", GLFW_KEY_LEFT},
-    {"right", GLFW_KEY_RIGHT},
-    {"down", GLFW_KEY_DOWN},
-    {"up", GLFW_KEY_UP},
-    {"num-lock", GLFW_KEY_NUM_LOCK},
-    {"print-screen", GLFW_KEY_PRINT_SCREEN},
-    {"num-add", GLFW_KEY_KP_ADD},
-    {"num-multiply", GLFW_KEY_KP_MULTIPLY},
-    {"num-divide", GLFW_KEY_KP_DIVIDE},
-    {"num-subtract", GLFW_KEY_KP_SUBTRACT},
-    {"num-enter", GLFW_KEY_KP_ENTER},
-    {"num-equal", GLFW_KEY_KP_EQUAL},
-    {"num-decimal", GLFW_KEY_KP_DECIMAL},
+    {"enter", to_int(Keycode::ENTER)},
+    {"space", to_int(Keycode::SPACE)},
+    {"backspace", to_int(Keycode::BACKSPACE)},
+    {"caps-lock", to_int(Keycode::CAPS_LOCK)},
+    {"escape", to_int(Keycode::ESCAPE)},
+    {"delete", to_int(Keycode::DELETE)},
+    {"home", to_int(Keycode::HOME)},
+    {"end", to_int(Keycode::END)},
+    {"tab", to_int(Keycode::TAB)},
+    {"insert", to_int(Keycode::INSERT)},
+    {"page-down", to_int(Keycode::PAGE_DOWN)},
+    {"page-up", to_int(Keycode::PAGE_UP)},
+    {"left-shift", to_int(Keycode::LEFT_SHIFT)},
+    {"right-shift", to_int(Keycode::RIGHT_SHIFT)},
+    {"left-ctrl", to_int(Keycode::LEFT_CONTROL)},
+    {"right-ctrl", to_int(Keycode::RIGHT_CONTROL)},
+    {"left-alt", to_int(Keycode::LEFT_ALT)},
+    {"right-alt", to_int(Keycode::RIGHT_ALT)},
+    {"left-super", to_int(Keycode::LEFT_SUPER)},
+    {"right-super", to_int(Keycode::RIGHT_SUPER)},
+    {"grave-accent", to_int(Keycode::GRAVE_ACCENT)},
+    {"minus", to_int(Keycode::MINUS)},
+    {"equal", to_int(Keycode::EQUAL)},
+    {"left-bracket", to_int(Keycode::LEFT_BRACKET)},
+    {"right-bracket", to_int(Keycode::RIGHT_BRACKET)},
+    {"backslash", to_int(Keycode::BACKSLASH)},
+    {"semicolon", to_int(Keycode::SEMICOLON)},
+    {"apostrophe", to_int(Keycode::APOSTROPHE)},
+    {"comma", to_int(Keycode::COMMA)},
+    {"period", to_int(Keycode::PERIOD)},
+    {"slash", to_int(Keycode::SLASH)},
+    {"left", to_int(Keycode::LEFT)},
+    {"right", to_int(Keycode::RIGHT)},
+    {"down", to_int(Keycode::DOWN)},
+    {"up", to_int(Keycode::UP)},
+    {"num-lock", to_int(Keycode::NUM_LOCK)},
+    {"print-screen", to_int(Keycode::PRINT_SCREEN)},
+    {"num-add", to_int(Keycode::KP_ADD)},
+    {"num-multiply", to_int(Keycode::KP_MULTIPLY)},
+    {"num-divide", to_int(Keycode::KP_DIVIDE)},
+    {"num-subtract", to_int(Keycode::KP_SUBTRACT)},
+    {"num-enter", to_int(Keycode::KP_ENTER)},
+    {"num-equal", to_int(Keycode::KP_EQUAL)},
+    {"num-decimal", to_int(Keycode::KP_DECIMAL)},
 };
 
 static std::unordered_map<std::string, int> mousecodes {
-    {"left", GLFW_MOUSE_BUTTON_1},
-    {"right", GLFW_MOUSE_BUTTON_2},
-    {"middle", GLFW_MOUSE_BUTTON_3},
-    {"side1", GLFW_MOUSE_BUTTON_4},
-    {"side2", GLFW_MOUSE_BUTTON_5},
-    {"side3", GLFW_MOUSE_BUTTON_6},
-    {"side4", GLFW_MOUSE_BUTTON_7},
-    {"side5", GLFW_MOUSE_BUTTON_8},
+    {"left", to_int(Mousecode::BUTTON_1)},
+    {"right", to_int(Mousecode::BUTTON_2)},
+    {"middle", to_int(Mousecode::BUTTON_3)},
+    {"side1", to_int(Mousecode::BUTTON_4)},
+    {"side2", to_int(Mousecode::BUTTON_5)},
+    {"side3", to_int(Mousecode::BUTTON_6)},
+    {"side4", to_int(Mousecode::BUTTON_7)},
+    {"side5", to_int(Mousecode::BUTTON_8)},
 };
 
 static std::unordered_map<int, std::string> keynames {};
@@ -106,16 +109,16 @@ void Binding::reset(Mousecode code) {
 
 void input_util::initialize() {
     for (int i = 0; i <= 9; i++) {
-        keycodes[std::to_string(i)] = GLFW_KEY_0 + i;
+        keycodes[std::to_string(i)] = to_int(Keycode::NUM_0) + i;
     }
     for (int i = 0; i < 25; i++) {
-        keycodes["f" + std::to_string(i + 1)] = GLFW_KEY_F1 + i;
+        keycodes["f" + std::to_string(i + 1)] = to_int(Keycode::F1) + i;
     }
     for (char i = 'a'; i <= 'z'; i++) {
-        keycodes[std::string({i})] = GLFW_KEY_A - 'a' + i;
+        keycodes[std::string({i})] = to_int(Keycode::A) - 'a' + i;
     }
     for (int i = 0; i <= 9; i++) {
-        keycodes["num-" + std::to_string(i)] = GLFW_KEY_KP_0 + i;
+        keycodes["num-" + std::to_string(i)] = to_int(Keycode::KP_0) + i;
     }
     for (const auto& entry : keycodes) {
         keynames[entry.second] = entry.first;
@@ -161,103 +164,117 @@ static const char* numpad_key_names[] {
     "Num =",
 };
 
+/// @return Layout-dependent name of a printable key or empty string
+static std::string get_printable_name(Keycode code) {
+    const auto scancode = sdl_keycodes::to_scancode(code);
+    const SDL_Keycode symbol =
+        SDL_GetKeyFromScancode(scancode, SDL_KMOD_NONE, false);
+    // other SDL keycodes are unicode codepoints
+    if ((symbol & (SDLK_SCANCODE_MASK | SDLK_EXTENDED_MASK)) ||
+        symbol <= SDLK_SPACE || symbol == SDLK_DELETE) {
+        return "";
+    }
+    char buffer[5] {};
+    SDL_UCS4ToUTF8(symbol, buffer);
+    return buffer;
+}
+
 std::string input_util::to_string(Keycode code) {
     int icode_repr = static_cast<int>(code);
     if (icode_repr == -1) {
         return "Unknown";
     }
-    if (icode_repr >= GLFW_KEY_KP_0 && icode_repr <= GLFW_KEY_KP_EQUAL) {
-        return numpad_key_names[icode_repr - GLFW_KEY_KP_0];
+    if (icode_repr >= to_int(Keycode::KP_0) && icode_repr <= to_int(Keycode::KP_EQUAL)) {
+        return numpad_key_names[icode_repr - to_int(Keycode::KP_0)];
     }
-    const char* name =
-        glfwGetKeyName(icode_repr, glfwGetKeyScancode(icode_repr));
-    if (name == nullptr) {
-        switch (icode_repr) {
-            case GLFW_KEY_TAB:
+    const std::string name = get_printable_name(code);
+    if (name.empty()) {
+        switch (code) {
+            case Keycode::TAB:
                 return "Tab";
-            case GLFW_KEY_LEFT_CONTROL:
+            case Keycode::LEFT_CONTROL:
                 return "Left Ctrl";
-            case GLFW_KEY_RIGHT_CONTROL:
+            case Keycode::RIGHT_CONTROL:
                 return "Right Ctrl";
-            case GLFW_KEY_LEFT_ALT:
+            case Keycode::LEFT_ALT:
                 return "Left Alt";
-            case GLFW_KEY_RIGHT_ALT:
+            case Keycode::RIGHT_ALT:
                 return "Right Alt";
-            case GLFW_KEY_LEFT_SHIFT:
+            case Keycode::LEFT_SHIFT:
                 return "Left Shift";
-            case GLFW_KEY_RIGHT_SHIFT:
+            case Keycode::RIGHT_SHIFT:
                 return "Right Shift";
-            case GLFW_KEY_CAPS_LOCK:
+            case Keycode::CAPS_LOCK:
                 return "Caps-Lock";
-            case GLFW_KEY_SPACE:
+            case Keycode::SPACE:
                 return "Space";
-            case GLFW_KEY_ESCAPE:
+            case Keycode::ESCAPE:
                 return "Esc";
-            case GLFW_KEY_ENTER:
+            case Keycode::ENTER:
                 return "Enter";
-            case GLFW_KEY_UP:
+            case Keycode::UP:
                 return "Up";
-            case GLFW_KEY_DOWN:
+            case Keycode::DOWN:
                 return "Down";
-            case GLFW_KEY_LEFT:
+            case Keycode::LEFT:
                 return "Left";
-            case GLFW_KEY_RIGHT:
+            case Keycode::RIGHT:
                 return "Right";
-            case GLFW_KEY_BACKSPACE:
+            case Keycode::BACKSPACE:
                 return "Backspace";
-            case GLFW_KEY_F1:
+            case Keycode::F1:
                 return "F1";
-            case GLFW_KEY_F2:
+            case Keycode::F2:
                 return "F2";
-            case GLFW_KEY_F3:
+            case Keycode::F3:
                 return "F3";
-            case GLFW_KEY_F4:
+            case Keycode::F4:
                 return "F4";
-            case GLFW_KEY_F5:
+            case Keycode::F5:
                 return "F5";
-            case GLFW_KEY_F6:
+            case Keycode::F6:
                 return "F6";
-            case GLFW_KEY_F7:
+            case Keycode::F7:
                 return "F7";
-            case GLFW_KEY_F8:
+            case Keycode::F8:
                 return "F8";
-            case GLFW_KEY_F9:
+            case Keycode::F9:
                 return "F9";
-            case GLFW_KEY_F10:
+            case Keycode::F10:
                 return "F10";
-            case GLFW_KEY_F11:
+            case Keycode::F11:
                 return "F11";
-            case GLFW_KEY_F12:
+            case Keycode::F12:
                 return "F12";
-            case GLFW_KEY_DELETE:
+            case Keycode::DELETE:
                 return "Delete";
-            case GLFW_KEY_HOME:
+            case Keycode::HOME:
                 return "Home";
-            case GLFW_KEY_END:
+            case Keycode::END:
                 return "End";
-            case GLFW_KEY_LEFT_SUPER:
+            case Keycode::LEFT_SUPER:
                 return "Left Super";
-            case GLFW_KEY_RIGHT_SUPER:
+            case Keycode::RIGHT_SUPER:
                 return "Right Super";
-            case GLFW_KEY_PAGE_UP:
+            case Keycode::PAGE_UP:
                 return "Page Up";
-            case GLFW_KEY_PAGE_DOWN:
+            case Keycode::PAGE_DOWN:
                 return "Page Down";
-            case GLFW_KEY_INSERT:
+            case Keycode::INSERT:
                 return "Insert";
-            case GLFW_KEY_PRINT_SCREEN:
+            case Keycode::PRINT_SCREEN:
                 return "Print Screen";
-            case GLFW_KEY_NUM_LOCK:
+            case Keycode::NUM_LOCK:
                 return "Num Lock";
-            case GLFW_KEY_MENU:
+            case Keycode::MENU:
                 return "Menu";
-            case GLFW_KEY_PAUSE:
+            case Keycode::PAUSE:
                 return "Pause";
             default:
                 return "Unknown";
         }
     }
-    return std::string(name);
+    return name;
 }
 
 std::string input_util::to_string(Mousecode code) {

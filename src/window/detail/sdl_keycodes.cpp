@@ -1,0 +1,146 @@
+#include "sdl_keycodes.hpp"
+
+#include <unordered_map>
+#include <utility>
+
+static constexpr std::pair<SDL_Scancode, Keycode> KEYS_MAP[] {
+    {SDL_SCANCODE_A, Keycode::A},
+    {SDL_SCANCODE_B, Keycode::B},
+    {SDL_SCANCODE_C, Keycode::C},
+    {SDL_SCANCODE_D, Keycode::D},
+    {SDL_SCANCODE_E, Keycode::E},
+    {SDL_SCANCODE_F, Keycode::F},
+    {SDL_SCANCODE_G, Keycode::G},
+    {SDL_SCANCODE_H, Keycode::H},
+    {SDL_SCANCODE_I, Keycode::I},
+    {SDL_SCANCODE_J, Keycode::J},
+    {SDL_SCANCODE_K, Keycode::K},
+    {SDL_SCANCODE_L, Keycode::L},
+    {SDL_SCANCODE_M, Keycode::M},
+    {SDL_SCANCODE_N, Keycode::N},
+    {SDL_SCANCODE_O, Keycode::O},
+    {SDL_SCANCODE_P, Keycode::P},
+    {SDL_SCANCODE_Q, Keycode::Q},
+    {SDL_SCANCODE_R, Keycode::R},
+    {SDL_SCANCODE_S, Keycode::S},
+    {SDL_SCANCODE_T, Keycode::T},
+    {SDL_SCANCODE_U, Keycode::U},
+    {SDL_SCANCODE_V, Keycode::V},
+    {SDL_SCANCODE_W, Keycode::W},
+    {SDL_SCANCODE_X, Keycode::X},
+    {SDL_SCANCODE_Y, Keycode::Y},
+    {SDL_SCANCODE_Z, Keycode::Z},
+    {SDL_SCANCODE_0, Keycode::NUM_0},
+    {SDL_SCANCODE_1, Keycode::NUM_1},
+    {SDL_SCANCODE_2, Keycode::NUM_2},
+    {SDL_SCANCODE_3, Keycode::NUM_3},
+    {SDL_SCANCODE_4, Keycode::NUM_4},
+    {SDL_SCANCODE_5, Keycode::NUM_5},
+    {SDL_SCANCODE_6, Keycode::NUM_6},
+    {SDL_SCANCODE_7, Keycode::NUM_7},
+    {SDL_SCANCODE_8, Keycode::NUM_8},
+    {SDL_SCANCODE_9, Keycode::NUM_9},
+    {SDL_SCANCODE_F1, Keycode::F1},
+    {SDL_SCANCODE_F2, Keycode::F2},
+    {SDL_SCANCODE_F3, Keycode::F3},
+    {SDL_SCANCODE_F4, Keycode::F4},
+    {SDL_SCANCODE_F5, Keycode::F5},
+    {SDL_SCANCODE_F6, Keycode::F6},
+    {SDL_SCANCODE_F7, Keycode::F7},
+    {SDL_SCANCODE_F8, Keycode::F8},
+    {SDL_SCANCODE_F9, Keycode::F9},
+    {SDL_SCANCODE_F10, Keycode::F10},
+    {SDL_SCANCODE_F11, Keycode::F11},
+    {SDL_SCANCODE_F12, Keycode::F12},
+    {SDL_SCANCODE_F13, Keycode::F13},
+    {SDL_SCANCODE_F14, Keycode::F14},
+    {SDL_SCANCODE_F15, Keycode::F15},
+    {SDL_SCANCODE_F16, Keycode::F16},
+    {SDL_SCANCODE_F17, Keycode::F17},
+    {SDL_SCANCODE_F18, Keycode::F18},
+    {SDL_SCANCODE_F19, Keycode::F19},
+    {SDL_SCANCODE_F20, Keycode::F20},
+    {SDL_SCANCODE_F21, Keycode::F21},
+    {SDL_SCANCODE_F22, Keycode::F22},
+    {SDL_SCANCODE_F23, Keycode::F23},
+    {SDL_SCANCODE_F24, Keycode::F24},
+    {SDL_SCANCODE_KP_0, Keycode::KP_0},
+    {SDL_SCANCODE_KP_1, Keycode::KP_1},
+    {SDL_SCANCODE_KP_2, Keycode::KP_2},
+    {SDL_SCANCODE_KP_3, Keycode::KP_3},
+    {SDL_SCANCODE_KP_4, Keycode::KP_4},
+    {SDL_SCANCODE_KP_5, Keycode::KP_5},
+    {SDL_SCANCODE_KP_6, Keycode::KP_6},
+    {SDL_SCANCODE_KP_7, Keycode::KP_7},
+    {SDL_SCANCODE_KP_8, Keycode::KP_8},
+    {SDL_SCANCODE_KP_9, Keycode::KP_9},
+    {SDL_SCANCODE_KP_PERIOD, Keycode::KP_DECIMAL},
+    {SDL_SCANCODE_KP_DIVIDE, Keycode::KP_DIVIDE},
+    {SDL_SCANCODE_KP_MULTIPLY, Keycode::KP_MULTIPLY},
+    {SDL_SCANCODE_KP_MINUS, Keycode::KP_SUBTRACT},
+    {SDL_SCANCODE_KP_PLUS, Keycode::KP_ADD},
+    {SDL_SCANCODE_KP_ENTER, Keycode::KP_ENTER},
+    {SDL_SCANCODE_KP_EQUALS, Keycode::KP_EQUAL},
+    {SDL_SCANCODE_SPACE, Keycode::SPACE},
+    {SDL_SCANCODE_APOSTROPHE, Keycode::APOSTROPHE},
+    {SDL_SCANCODE_COMMA, Keycode::COMMA},
+    {SDL_SCANCODE_MINUS, Keycode::MINUS},
+    {SDL_SCANCODE_PERIOD, Keycode::PERIOD},
+    {SDL_SCANCODE_SLASH, Keycode::SLASH},
+    {SDL_SCANCODE_SEMICOLON, Keycode::SEMICOLON},
+    {SDL_SCANCODE_EQUALS, Keycode::EQUAL},
+    {SDL_SCANCODE_LEFTBRACKET, Keycode::LEFT_BRACKET},
+    {SDL_SCANCODE_BACKSLASH, Keycode::BACKSLASH},
+    {SDL_SCANCODE_RIGHTBRACKET, Keycode::RIGHT_BRACKET},
+    {SDL_SCANCODE_GRAVE, Keycode::GRAVE_ACCENT},
+    {SDL_SCANCODE_NONUSBACKSLASH, Keycode::WORLD_2},
+    {SDL_SCANCODE_ESCAPE, Keycode::ESCAPE},
+    {SDL_SCANCODE_RETURN, Keycode::ENTER},
+    {SDL_SCANCODE_TAB, Keycode::TAB},
+    {SDL_SCANCODE_BACKSPACE, Keycode::BACKSPACE},
+    {SDL_SCANCODE_INSERT, Keycode::INSERT},
+    {SDL_SCANCODE_DELETE, Keycode::DELETE},
+    {SDL_SCANCODE_RIGHT, Keycode::RIGHT},
+    {SDL_SCANCODE_LEFT, Keycode::LEFT},
+    {SDL_SCANCODE_DOWN, Keycode::DOWN},
+    {SDL_SCANCODE_UP, Keycode::UP},
+    {SDL_SCANCODE_PAGEUP, Keycode::PAGE_UP},
+    {SDL_SCANCODE_PAGEDOWN, Keycode::PAGE_DOWN},
+    {SDL_SCANCODE_HOME, Keycode::HOME},
+    {SDL_SCANCODE_END, Keycode::END},
+    {SDL_SCANCODE_CAPSLOCK, Keycode::CAPS_LOCK},
+    {SDL_SCANCODE_SCROLLLOCK, Keycode::SCROLL_LOCK},
+    {SDL_SCANCODE_NUMLOCKCLEAR, Keycode::NUM_LOCK},
+    {SDL_SCANCODE_PRINTSCREEN, Keycode::PRINT_SCREEN},
+    {SDL_SCANCODE_PAUSE, Keycode::PAUSE},
+    {SDL_SCANCODE_LSHIFT, Keycode::LEFT_SHIFT},
+    {SDL_SCANCODE_LCTRL, Keycode::LEFT_CONTROL},
+    {SDL_SCANCODE_LALT, Keycode::LEFT_ALT},
+    {SDL_SCANCODE_LGUI, Keycode::LEFT_SUPER},
+    {SDL_SCANCODE_RSHIFT, Keycode::RIGHT_SHIFT},
+    {SDL_SCANCODE_RCTRL, Keycode::RIGHT_CONTROL},
+    {SDL_SCANCODE_RALT, Keycode::RIGHT_ALT},
+    {SDL_SCANCODE_RGUI, Keycode::RIGHT_SUPER},
+    {SDL_SCANCODE_APPLICATION, Keycode::MENU},
+};
+
+Keycode sdl_keycodes::from_scancode(SDL_Scancode scancode) {
+    static const auto map = []() {
+        std::unordered_map<int, Keycode> map;
+        for (const auto& [code, key] : KEYS_MAP) {
+            map[static_cast<int>(code)] = key;
+        }
+        return map;
+    }();
+    const auto found = map.find(static_cast<int>(scancode));
+    return found == map.end() ? Keycode::UNKNOWN : found->second;
+}
+
+SDL_Scancode sdl_keycodes::to_scancode(Keycode keycode) {
+    for (const auto& [code, key] : KEYS_MAP) {
+        if (key == keycode) {
+            return code;
+        }
+    }
+    return SDL_SCANCODE_UNKNOWN;
+}

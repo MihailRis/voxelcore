@@ -24,8 +24,8 @@ enum class BlendMode {
     premultiplied
 };
 
-/// @brief Standard GLFW 3.4 cursor shapes (same order and count as in GLFW).
-/// It also works in GLFW 3.3 (unsupported shapes will be replaced with the arrow).
+/// @brief Standard cursor shapes.
+/// Shapes not supported by the platform are replaced with the arrow.
 enum class CursorShape {
     /// @brief Regular arrow
     ARROW,
@@ -39,8 +39,6 @@ enum class CursorShape {
     EW_RESIZE,
     /// @brief Vertical resize arrow
     NS_RESIZE,
-    
-    // GLFW 3.4+ cursor shapes
     
     /// @brief Diagonal resize arrow (top-left to bottom-right)
     NWSE_RESIZE,

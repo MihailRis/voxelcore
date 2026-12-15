@@ -14,7 +14,8 @@ enum class BindType {
     REBIND = 1
 };
 
-/// @brief Represents glfw3 keycode values.
+/// @brief Engine key codes based on physical key positions (US layout).
+/// @details Values match glfw3 key codes for compatibility.
 enum class Keycode : int {
     SPACE = 32,
     APOSTROPHE = 39,
@@ -64,6 +65,8 @@ enum class Keycode : int {
     BACKSLASH = 92,
     RIGHT_BRACKET = 93,
     GRAVE_ACCENT = 96,
+    WORLD_1 = 161,
+    WORLD_2 = 162,
     ESCAPE = 256,
     ENTER = 257,
     TAB = 258,
@@ -79,6 +82,7 @@ enum class Keycode : int {
     HOME = 268,
     END = 269,
     CAPS_LOCK = 280,
+    SCROLL_LOCK = 281,
     NUM_LOCK = 282,
     PRINT_SCREEN = 283,
     PAUSE = 284,
@@ -94,6 +98,36 @@ enum class Keycode : int {
     F10 = 299,
     F11 = 300,
     F12 = 301,
+    F13 = 302,
+    F14 = 303,
+    F15 = 304,
+    F16 = 305,
+    F17 = 306,
+    F18 = 307,
+    F19 = 308,
+    F20 = 309,
+    F21 = 310,
+    F22 = 311,
+    F23 = 312,
+    F24 = 313,
+    F25 = 314,
+    KP_0 = 320,
+    KP_1 = 321,
+    KP_2 = 322,
+    KP_3 = 323,
+    KP_4 = 324,
+    KP_5 = 325,
+    KP_6 = 326,
+    KP_7 = 327,
+    KP_8 = 328,
+    KP_9 = 329,
+    KP_DECIMAL = 330,
+    KP_DIVIDE = 331,
+    KP_MULTIPLY = 332,
+    KP_SUBTRACT = 333,
+    KP_ADD = 334,
+    KP_ENTER = 335,
+    KP_EQUAL = 336,
     LEFT_SHIFT = 340,
     LEFT_CONTROL = 341,
     LEFT_ALT = 342,
@@ -106,8 +140,8 @@ enum class Keycode : int {
     UNKNOWN = -1
 };
 
-/// @brief Represents glfw3 mouse button IDs.
-/// @details There is a subset of glfw3 mouse button IDs.
+/// @brief Engine mouse button IDs.
+/// @details Values match glfw3 mouse button IDs for compatibility.
 enum class Mousecode : int {
     BUTTON_1 = 0,  // Left mouse button
     BUTTON_2 = 1,  // Right mouse button

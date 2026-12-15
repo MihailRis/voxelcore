@@ -1,17 +1,23 @@
 #include "window/Window.hpp"
 
 #include <GL/glew.h>
-#include <GLFW/glfw3.h>
-#include <unordered_set>
 
-#include <chrono>
+#define SDL_MAIN_HANDLED
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+
+#include <algorithm>
 #include <stack>
+#include <string>
+#include <tuple>
 #include <type_traits>
+#include <unordered_set>
 #include <vector>
 
 #include "debug/Logger.hpp"
 #include "graphics/core/ImageData.hpp"
 #include "graphics/core/Texture.hpp"
+#include "sdl_keycodes.hpp"
 #include "settings.hpp"
 #include "util/ObjectsKeeper.hpp"
 #include "util/platform.hpp"
@@ -20,7 +26,6 @@
 static debug::Logger logger("window");
 
 static std::unordered_set<std::string> supported_gl_extensions;
-static void window_size_callback(GLFWwindow* window, int width, int height);
 
 static void init_gl_extensions_list() {
     GLint numExtensions = 0;
@@ -97,13 +102,17 @@ static bool initialize_gl(int width, int height) {
         } else {
             logger.error() << "failed to initialize GLEW:\n"
                            << glewGetErrorString(glewErr);
-            return true;
+            return false;
         }
     }
 
+    init_gl_extensions_list();
+
 #ifndef __APPLE__
-    glEnable(GL_DEBUG_OUTPUT);
-    glDebugMessageCallback(gl_message_callback, nullptr);
+    if (is_gl_extension_supported("GL_KHR_debug")) {
+        glEnable(GL_DEBUG_OUTPUT);
+        glDebugMessageCallback(gl_message_callback, nullptr);
+    }
 #endif
 
     glViewport(0, 0, width, height);
@@ -122,52 +131,26 @@ static bool initialize_gl(int width, int height) {
     const GLubyte* renderer = glGetString(GL_RENDERER);
     logger.info() << "GL Vendor: " << reinterpret_cast<const char*>(vendor);
     logger.info() << "GL Renderer: " << reinterpret_cast<const char*>(renderer);
-    logger.info() << "GLFW: " << glfwGetVersionString();
-    return false;
+
+    int version = SDL_GetVersion();
+    logger.info() << "SDL: " << SDL_VERSIONNUM_MAJOR(version) << "."
+                  << SDL_VERSIONNUM_MINOR(version) << "."
+                  << SDL_VERSIONNUM_MICRO(version);
+    return true;
 }
 
-static const char* glfw_error_name(int error) {
-    switch (error) {
-        case GLFW_NO_ERROR:
-            return "no error";
-        case GLFW_NOT_INITIALIZED:
-            return "not initialized";
-        case GLFW_NO_CURRENT_CONTEXT:
-            return "no current context";
-        case GLFW_INVALID_ENUM:
-            return "invalid enum";
-        case GLFW_INVALID_VALUE:
-            return "invalid value";
-        case GLFW_OUT_OF_MEMORY:
-            return "out of memory";
-        case GLFW_API_UNAVAILABLE:
-            return "api unavailable";
-        case GLFW_VERSION_UNAVAILABLE:
-            return "version unavailable";
-        case GLFW_PLATFORM_ERROR:
-            return "platform error";
-        case GLFW_FORMAT_UNAVAILABLE:
-            return "format unavailable";
-        case GLFW_NO_WINDOW_CONTEXT:
-            return "no window context";
-        default:
-            return "unknown error";
+/// @brief Log SDL error if the call failed
+static bool check_sdl(bool success, const char* action) {
+    if (!success) {
+        logger.error() << "failed to " << action << ": " << SDL_GetError();
     }
-}
-
-static void glfw_error_callback(int error, const char* description) {
-    auto logline = logger.error();
-    logline << "GLFW error [0x" << std::hex << error << " - "
-            << glfw_error_name(error) << "]";
-    if (description) {
-        logline << ": " << description;
-    }
+    return success;
 }
 
 inline constexpr short KEYS_BUFFER_SIZE = 1036;
 inline constexpr short MOUSE_KEYS_OFFSET = 1024;
 
-static GLFWcursor* standard_cursors[static_cast<int>(CursorShape::LAST) + 1] = {};
+static SDL_Cursor* standard_cursors[static_cast<int>(CursorShape::LAST) + 1] = {};
 
 class BaseInput : public Input {
 public:
@@ -295,10 +278,16 @@ protected:
     glm::vec2 cursor {};
 };
 
-class GLFWInput : public BaseInput {
+class SDLWindow;
+
+class SDLInput : public BaseInput {
 public:
-    GLFWInput(GLFWwindow* window)
-        : window(window) {
+    SDLInput(SDL_Window* window) : window(window) {
+    }
+
+    /// @brief Set window object receiving events
+    void setHandler(SDLWindow* handler) {
+        this->handler = handler;
     }
 
     void pollEvents(bool waitForRefresh) override {
@@ -308,11 +297,7 @@ public:
         currentFrame++;
         codepoints.clear();
         pressedKeys.clear();
-        if (waitForRefresh) {
-            glfwWaitEventsTimeout(0.5);
-        } else {
-            glfwPollEvents();
-        }
+        processEvents(waitForRefresh);
 
         for (auto& [_, binding] : bindings.getAll()) {
             if (!binding.enabled) {
@@ -347,59 +332,86 @@ public:
     }
 
     const char* getClipboardText() const override {
-        return glfwGetClipboardString(window);
+        char* text = SDL_GetClipboardText();
+        clipboard = text ? text : "";
+        SDL_free(text);
+        return clipboard.c_str();
     }
 
     void setClipboardText(const char* text) override {
-        glfwSetClipboardString(window, text);
+        check_sdl(SDL_SetClipboardText(text), "set clipboard text");
     }
 
     void toggleCursor() override {
         cursorDrag = false;
-        if (cursorLocked) {
-            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-        } else {
-            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-            glfwSetCursor(window, nullptr);
-        }
+        check_sdl(
+            SDL_SetWindowRelativeMouseMode(window, !cursorLocked),
+            "change relative mouse mode"
+        );
         cursorLocked = !cursorLocked;
     }
-private:
-    GLFWwindow* window;
-};
-static_assert(!std::is_abstract<GLFWInput>());
 
-class GLFWWindow : public Window {
+    /// @brief Move virtual cursor while the real one is locked
+    void moveLockedCursor(float dx, float dy) {
+        delta.x += dx;
+        delta.y += dy;
+        cursor.x += dx;
+        cursor.y += dy;
+    }
+
+    void releaseMouseButtons() {
+        for (auto button : MOUSECODES_ALL) {
+            if (clicked(button)) {
+                onMouseCallback(static_cast<int>(button), false);
+            }
+        }
+    }
+private:
+    SDL_Window* window;
+    SDLWindow* handler = nullptr;
+    /// @brief Keeps the string returned by getClipboardText alive
+    mutable std::string clipboard;
+
+    void processEvents(bool waitForRefresh);
+};
+static_assert(!std::is_abstract<SDLInput>());
+
+class SDLWindow : public Window {
 public:
-    GLFWInput& input;
+    SDLInput& input;
     DisplaySettings* settings;
 
-    GLFWWindow(
-        GLFWInput& glfwInput,
-        GLFWwindow* window,
+    SDLWindow(
+        SDLInput& sdlInput,
+        SDL_Window* window,
+        SDL_GLContext context,
         DisplaySettings* settings,
         int width,
         int height
     )
         : Window({width, height}),
-          input(glfwInput),
+          input(sdlInput),
           settings(settings),
-          window(window) {
+          window(window),
+          context(context) {
     }
 
-    ~GLFWWindow() {
-        for (int i = 0; i <= static_cast<int>(CursorShape::LAST); i++) {
-            glfwDestroyCursor(standard_cursors[i]);
+    ~SDLWindow() {
+        for (auto& cursor : standard_cursors) {
+            SDL_DestroyCursor(cursor);
+            cursor = nullptr;
         }
-        glfwTerminate();
+        SDL_GL_DestroyContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
     }
 
     double time() override {
-        return glfwGetTime();
+        return SDL_GetTicksNS() / static_cast<double>(SDL_NS_PER_SECOND);
     }
 
     void swapBuffers() override {
-        glfwSwapBuffers(window);
+        SDL_GL_SwapWindow(window);
         resetScissor();
         if (framerate > 0) {
             auto elapsedTime = time() - prevSwap;
@@ -426,23 +438,23 @@ public:
     }
 
     bool isMaximized() const override {
-        return glfwGetWindowAttrib(window, GLFW_MAXIMIZED);
+        return SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED;
     }
 
     bool isFocused() const override {
-        return glfwGetWindowAttrib(window, GLFW_FOCUSED);
+        return SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS;
     }
 
     bool isIconified() const override {
-        return glfwGetWindowAttrib(window, GLFW_ICONIFIED);
+        return SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED;
     }
 
     bool isShouldClose() const override {
-        return glfwWindowShouldClose(window);
+        return shouldClose;
     }
 
     void setShouldClose(bool flag) override {
-        glfwSetWindowShouldClose(window, flag);
+        shouldClose = flag;
     }
 
     void setCursor(CursorShape shape) override {
@@ -450,49 +462,63 @@ public:
             return;
         }
         cursor = shape;
-        // nullptr cursor is valid for GLFW
-        glfwSetCursor(window, standard_cursors[static_cast<int>(shape)]);
+        auto sdlCursor = standard_cursors[static_cast<int>(shape)];
+        if (sdlCursor == nullptr) {
+            // shape is not supported by the platform
+            sdlCursor = SDL_GetDefaultCursor();
+        }
+        SDL_SetCursor(sdlCursor);
     }
 
     void setMode(WindowMode mode) override {
-        Window::mode = mode;
-        GLFWmonitor* monitor = glfwGetPrimaryMonitor();
-        const GLFWvidmode* glfwMode = glfwGetVideoMode(monitor);
-    
-        if (input.isCursorLocked()){
+        if (input.isCursorLocked()) {
             input.toggleCursor();
         }
 
+        const auto prevMode = Window::mode;
+        Window::mode = mode;
+
+        if (prevMode == WindowMode::WINDOWED && mode != WindowMode::WINDOWED) {
+            if (isMaximized()) {
+                SDL_RestoreWindow(window);
+                SDL_SyncWindow(window);
+            }
+            SDL_GetWindowPosition(window, &posX, &posY);
+        }
+
+        const SDL_DisplayID display = SDL_GetPrimaryDisplay();
         if (mode == WindowMode::FULLSCREEN) {
-            const int width = glfwMode->width;
-            const int height = glfwMode->height;
-            const int refreshRate = glfwMode->refreshRate;
-            glfwGetWindowPos(window, &posX, &posY);
-            glfwSetWindowMonitor(window, monitor, 0, 0, width, height, refreshRate);
-        }
-        else if(mode == WindowMode::BORDERLESS) {
-            glfwGetWindowPos(window, &posX, &posY);
-            glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_FALSE);
-            glfwSetWindowAttrib(window, GLFW_RESIZABLE, GLFW_FALSE);
-            glfwSetWindowSize(window, glfwMode->width, glfwMode->height);
-            glfwSetWindowPos(window, 0, 0);
-        } else {
-            glfwSetWindowMonitor(
-                window,
-                nullptr,
-                posX,
-                posY,
-                settings->width.get(),
-                settings->height.get(),
-                GLFW_DONT_CARE
+            check_sdl(
+                SDL_SetWindowFullscreenMode(
+                    window, SDL_GetDesktopDisplayMode(display)
+                ),
+                "set fullscreen mode"
             );
-            glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_TRUE);
-            glfwSetWindowAttrib(window, GLFW_RESIZABLE, GLFW_TRUE);
-            window_size_callback(window, settings->width.get(), settings->height.get());
+            check_sdl(SDL_SetWindowFullscreen(window, true), "enter fullscreen");
+        } else {
+            SDL_SetWindowFullscreen(window, false);
+            SDL_SyncWindow(window);
+
+            const bool windowed = mode == WindowMode::WINDOWED;
+            SDL_SetWindowBordered(window, windowed);
+            SDL_SetWindowResizable(window, windowed);
+
+            SDL_Rect area {
+                posX, posY, settings->width.get(), settings->height.get()
+            };
+            if (!windowed) {
+                check_sdl(
+                    SDL_GetDisplayBounds(display, &area), "get display bounds"
+                );
+            }
+            SDL_SetWindowSize(window, area.w, area.h);
+            SDL_SetWindowPosition(window, area.x, area.y);
         }
-    
-        double xPos, yPos;
-        glfwGetCursorPos(window, &xPos, &yPos);
+        SDL_SyncWindow(window);
+        updateSize();
+
+        float xPos, yPos;
+        SDL_GetMouseState(&xPos, &yPos);
         input.setCursorPosition(xPos, yPos);
     }
 
@@ -501,23 +527,40 @@ public:
     }
 
     void focus() override {
-        glfwFocusWindow(window);
+        SDL_RaiseWindow(window);
     }
 
     void setTitle(const std::string& title) override {
-        glfwSetWindowTitle(window, title.c_str());
+        SDL_SetWindowTitle(window, title.c_str());
     }
 
     void setIcon(const ImageData* image) override {
         if (image == nullptr) {
-            glfwSetWindowIcon(window, 0, nullptr);
+            // SDL is not able to reset window icon
             return;
         }
-        GLFWimage icon {
-            static_cast<int>(image->getWidth()),
-            static_cast<int>(image->getHeight()),
-            image->getData()};
-        glfwSetWindowIcon(window, 1, &icon);
+        const int width = image->getWidth();
+        const int height = image->getHeight();
+        SDL_Surface* surface = SDL_CreateSurfaceFrom(
+            width, height, SDL_PIXELFORMAT_RGBA32, image->getData(), width * 4
+        );
+        if (!check_sdl(surface != nullptr, "create icon surface")) {
+            return;
+        }
+        check_sdl(SDL_SetWindowIcon(window, surface), "set window icon");
+        SDL_DestroySurface(surface);
+    }
+
+    /// @brief Synchronize size with the actual window size
+    void updateSize() {
+        int width = 0;
+        int height = 0;
+        SDL_GetWindowSize(window, &width, &height);
+        if (width && height && !isIconified()) {
+            setSize(width, height);
+        }
+        resetScissor();
+        setShouldRefresh();
     }
 
     void setSize(int width, int height) {
@@ -599,13 +642,15 @@ public:
 
     void setFramerate(int framerate) override {
         if ((framerate != -1) != (this->framerate != -1)) {
-            glfwSwapInterval(framerate == -1);
+            SDL_GL_SetSwapInterval(framerate == -1 ? 1 : 0);
         }
         this->framerate = framerate;
     }
-    
+
+    void onEvent(const SDL_Event& event);
 private:
-    GLFWwindow* window;
+    SDL_Window* window;
+    SDL_GLContext context;
     CursorShape cursor = CursorShape::ARROW;
     int framerate = -1;
     std::stack<glm::vec4> scissorStack;
@@ -614,97 +659,164 @@ private:
     int posX = 0;
     int posY = 0;
     bool shouldRefresh = true;
+    bool shouldClose = false;
 };
-static_assert(!std::is_abstract<GLFWWindow>());
+static_assert(!std::is_abstract<SDLWindow>());
 
-static void mouse_button_callback(GLFWwindow* window, int button, int action, int) {
-    auto handler = static_cast<GLFWWindow*>(glfwGetWindowUserPointer(window));
-    handler->input.onMouseCallback(button, action == GLFW_PRESS);
-    handler->setShouldRefresh();
-}
-
-static void character_callback(GLFWwindow* window, unsigned int codepoint) {
-    auto handler = static_cast<GLFWWindow*>(glfwGetWindowUserPointer(window));
-    handler->input.codepoints.push_back(codepoint);
-}
-
-static void key_callback(
-    GLFWwindow* window, int key, int /*scancode*/, int action, int /*mode*/
-) {
-    auto handler = static_cast<GLFWWindow*>(glfwGetWindowUserPointer(window));
-    handler->setShouldRefresh();
-
-    auto& input = handler->input;
-    if (key == GLFW_KEY_UNKNOWN) {
-        return;
+static Mousecode convert_mouse_button(int button) {
+    switch (button) {
+        case SDL_BUTTON_LEFT: return Mousecode::BUTTON_1;
+        case SDL_BUTTON_RIGHT: return Mousecode::BUTTON_2;
+        case SDL_BUTTON_MIDDLE: return Mousecode::BUTTON_3;
     }
-    if (action == GLFW_PRESS) {
-        input.onKeyCallback(key, true);
-        
-    } else if (action == GLFW_RELEASE) {
-        input.onKeyCallback(key, false);
-    } else if (action == GLFW_REPEAT) {
-        input.onKeyCallback(key, true);
+    // side buttons are numbered from 4 in SDL and from 3 in the engine
+    if (button >= SDL_BUTTON_X1 &&
+        button - 1 <= static_cast<int>(Mousecode::BUTTON_8)) {
+        return static_cast<Mousecode>(button - 1);
+    }
+    return Mousecode::UNKNOWN;
+}
+
+void SDLWindow::onEvent(const SDL_Event& event) {
+    switch (event.type) {
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            setShouldClose(true);
+            setShouldRefresh();
+            break;
+        case SDL_EVENT_WINDOW_RESIZED:
+        case SDL_EVENT_WINDOW_MAXIMIZED:
+        case SDL_EVENT_WINDOW_RESTORED:
+            updateSize();
+            break;
+        case SDL_EVENT_WINDOW_EXPOSED:
+            setShouldRefresh();
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            // keys are released by SDL itself
+            input.releaseMouseButtons();
+            break;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP: {
+            setShouldRefresh();
+            auto key = sdl_keycodes::from_scancode(event.key.scancode);
+            if (key != Keycode::UNKNOWN) {
+                input.onKeyCallback(static_cast<int>(key), event.key.down);
+            }
+            break;
+        }
+        case SDL_EVENT_TEXT_INPUT: {
+            const char* text = event.text.text;
+            while (Uint32 codepoint = SDL_StepUTF8(&text, nullptr)) {
+                input.codepoints.push_back(codepoint);
+            }
+            setShouldRefresh();
+            break;
+        }
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP: {
+            setShouldRefresh();
+            auto button = convert_mouse_button(event.button.button);
+            if (button != Mousecode::UNKNOWN) {
+                input.onMouseCallback(
+                    static_cast<int>(button), event.button.down
+                );
+            }
+            break;
+        }
+        case SDL_EVENT_MOUSE_MOTION:
+            if (input.isCursorLocked()) {
+                input.moveLockedCursor(event.motion.xrel, event.motion.yrel);
+            } else {
+                input.setCursorPosition(event.motion.x, event.motion.y);
+            }
+            setShouldRefresh();
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            input.scroll += event.wheel.y;
+            setShouldRefresh();
+            break;
     }
 }
 
-static void window_size_callback(GLFWwindow* window, int width, int height) {
-    auto handler = static_cast<GLFWWindow*>(glfwGetWindowUserPointer(window));
-    if (width && height) {
-        handler->setSize(width, height);
+void SDLInput::processEvents(bool waitForRefresh) {
+    if (waitForRefresh) {
+        // the event is left in the queue
+        SDL_WaitEventTimeout(nullptr, 500);
     }
-    handler->resetScissor();
-}
-
-static void scroll_callback(GLFWwindow* window, double, double yoffset) {
-    auto handler = static_cast<GLFWWindow*>(glfwGetWindowUserPointer(window));
-    handler->input.scroll += yoffset;
-    handler->setShouldRefresh();
-}
-
-static void cursor_pos_callback(GLFWwindow* window, double xpos, double ypos) {
-    auto handler = static_cast<GLFWWindow*>(glfwGetWindowUserPointer(window));
-    handler->input.setCursorPosition(xpos, ypos);
-    handler->setShouldRefresh();
-}
-
-static void iconify_callback(GLFWwindow* window, int iconified) {
-    auto handler = static_cast<GLFWWindow*>(glfwGetWindowUserPointer(window));
-    if (handler->getMode() == WindowMode::FULLSCREEN && iconified == 0) {
-        GLFWmonitor* monitor = glfwGetPrimaryMonitor();
-        const GLFWvidmode* mode = glfwGetVideoMode(monitor);
-        glfwSetWindowMonitor(
-            window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate
-        );
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        handler->onEvent(event);
     }
 }
 
 static void create_standard_cursors() {
-    for (int i = 0; i <= static_cast<int>(CursorShape::LAST); i++) {
-        int cursor = GLFW_ARROW_CURSOR + i;
-        // GLFW 3.3 does not support some cursors
-        if (GLFW_VERSION_MAJOR <= 3 && GLFW_VERSION_MINOR <= 3 &&
-            cursor > GLFW_VRESIZE_CURSOR) {
-            break;
-        }
-        standard_cursors[i] = glfwCreateStandardCursor(cursor);
+    // same order as in CursorShape
+    static constexpr SDL_SystemCursor shapes[] {
+        SDL_SYSTEM_CURSOR_DEFAULT,
+        SDL_SYSTEM_CURSOR_TEXT,
+        SDL_SYSTEM_CURSOR_CROSSHAIR,
+        SDL_SYSTEM_CURSOR_POINTER,
+        SDL_SYSTEM_CURSOR_EW_RESIZE,
+        SDL_SYSTEM_CURSOR_NS_RESIZE,
+        SDL_SYSTEM_CURSOR_NWSE_RESIZE,
+        SDL_SYSTEM_CURSOR_NESW_RESIZE,
+        SDL_SYSTEM_CURSOR_MOVE,
+        SDL_SYSTEM_CURSOR_NOT_ALLOWED,
+    };
+    static_assert(std::size(shapes) == std::size(standard_cursors));
+    for (size_t i = 0; i < std::size(shapes); i++) {
+        standard_cursors[i] = SDL_CreateSystemCursor(shapes[i]);
     }
 }
 
-static void refresh_callback(GLFWwindow* window) {
-    auto handler = static_cast<GLFWWindow*>(glfwGetWindowUserPointer(window));
-    handler->setShouldRefresh();
+static void setup_hints() {
+    // signals are handled by the engine
+    SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+    // do not ignore the click that focuses the window
+    SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+    // use system mouse speed and acceleration when cursor is locked
+    SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1");
 }
 
-static void setup_callbacks(GLFWwindow* window) {
-    glfwSetKeyCallback(window, key_callback);
-    glfwSetMouseButtonCallback(window, mouse_button_callback);
-    glfwSetCursorPosCallback(window, cursor_pos_callback);
-    glfwSetWindowSizeCallback(window, window_size_callback);
-    glfwSetCharCallback(window, character_callback);
-    glfwSetScrollCallback(window, scroll_callback);
-    glfwSetWindowIconifyCallback(window, iconify_callback);
-    glfwSetWindowRefreshCallback(window, refresh_callback);
+static void setup_gl_attributes(int samples) {
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+#ifdef __APPLE__
+    SDL_GL_SetAttribute(
+        SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE
+    );
+    SDL_GL_SetAttribute(
+        SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG
+    );
+#endif
+    SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples > 0 ? 1 : 0);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
+}
+
+static std::pair<SDL_Window*, SDL_GLContext> create_window(
+    const std::string& title, int width, int height, int samples
+) {
+    setup_gl_attributes(samples);
+    auto window = SDL_CreateWindow(
+        title.c_str(), width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
+    );
+    if (!check_sdl(window != nullptr, "create window")) {
+        return {nullptr, nullptr};
+    }
+    auto context = SDL_GL_CreateContext(window);
+    if (!check_sdl(context != nullptr, "create OpenGL context")) {
+        SDL_DestroyWindow(window);
+        return {nullptr, nullptr};
+    }
+    return {window, context};
 }
 
 std::tuple<
@@ -713,93 +825,47 @@ std::tuple<
 > Window::initialize(DisplaySettings* settings, std::string title) {
     int width = settings->width.get();
     int height = settings->height.get();
+    const int samples = settings->samples.get();
 
-    glfwSetErrorCallback(glfw_error_callback);
-    if (glfwInit() == GLFW_FALSE) {
-        logger.error() << "failed to initialize GLFW";
+    SDL_SetMainReady();
+    setup_hints();
+    if (!check_sdl(SDL_Init(SDL_INIT_VIDEO), "initialize SDL")) {
         return {nullptr, nullptr};
     }
 
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-#if GLFW_VERSION_MAJOR >= 3 && GLFW_VERSION_MINOR >= 4
-    // see issue #465
-    glfwWindowHint(GLFW_SCALE_FRAMEBUFFER, GL_FALSE);
-#endif
-#ifdef __APPLE__
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
-    glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_FALSE);
-#else
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_ANY_PROFILE);
-#endif
-    glfwWindowHint(GLFW_RESIZABLE, GL_TRUE);
-    glfwWindowHint(GLFW_SAMPLES, settings->samples.get());
-
-    auto window = glfwCreateWindow(width, height, title.c_str(), nullptr, nullptr);
+    auto [window, context] = create_window(title, width, height, samples);
+    if (window == nullptr && samples > 0) {
+        logger.warning() << "retrying without multisampling";
+        std::tie(window, context) = create_window(title, width, height, 0);
+    }
     if (window == nullptr) {
-        logger.error() << "failed to create GLFW window";
-        glfwTerminate();
+        SDL_Quit();
         return {nullptr, nullptr};
     }
-    glfwMakeContextCurrent(window);
+    // actual size may differ from the requested one
+    SDL_GetWindowSize(window, &width, &height);
 
-    glewExperimental = GL_TRUE;
-
-    GLenum glewErr = glewInit();
-    if (glewErr != GLEW_OK) {
-        if (glewErr == GLEW_ERROR_NO_GLX_DISPLAY) {
-            // see issue #240
-            logger.warning()
-                << "glewInit() returned GLEW_ERROR_NO_GLX_DISPLAY; ignored";
-        } else {
-            logger.error() << "failed to initialize GLEW:\n"
-                           << glewGetErrorString(glewErr);
-            glfwTerminate();
-            return {nullptr, nullptr};
-        }
+    if (!initialize_gl(width, height)) {
+        SDL_GL_DestroyContext(context);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return {nullptr, nullptr};
     }
 
-    init_gl_extensions_list();
-
-    #ifndef __APPLE__
-    if (is_gl_extension_supported("GL_KHR_debug")) {
-        glEnable(GL_DEBUG_OUTPUT);
-        glDebugMessageCallback(gl_message_callback, nullptr);
-    }
-    #endif
-
-    glViewport(0, 0, width, height);
-    glClearColor(0.0f, 0.0f, 0.0f, 1);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-    GLint maxTextureSize[1] {static_cast<GLint>(Texture::MAX_RESOLUTION)};
-    glGetIntegerv(GL_MAX_TEXTURE_SIZE, maxTextureSize);
-    if (maxTextureSize[0] > 0) {
-        Texture::MAX_RESOLUTION = maxTextureSize[0];
-        logger.info() << "max texture size is " << Texture::MAX_RESOLUTION;
-    }
-    setup_callbacks(window);
-    
-    glfwSwapInterval(1);
+    SDL_GL_SetSwapInterval(1);
+    // text input is used by the engine at any time
+    check_sdl(SDL_StartTextInput(window), "start text input");
     input_util::initialize();
     create_standard_cursors();
 
-    glm::vec2 scale;
-    glfwGetMonitorContentScale(glfwGetPrimaryMonitor(), &scale.x, &scale.y);
-    logger.info() << "monitor content scale: " << scale.x << "x" << scale.y;
+    logger.info() << "display content scale: "
+                  << SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
 
-    if (initialize_gl(width, height)) {
-        glfwTerminate();
-        return {nullptr, nullptr};
-    }
-
-    auto inputPtr = std::make_unique<GLFWInput>(window);
-    auto windowPtr = std::make_unique<GLFWWindow>(
-        *inputPtr, window, settings, width, height
+    auto inputPtr = std::make_unique<SDLInput>(window);
+    auto windowPtr = std::make_unique<SDLWindow>(
+        *inputPtr, window, context, settings, width, height
     );
-    glfwSetWindowUserPointer(window, windowPtr.get());
+    inputPtr->setHandler(windowPtr.get());
     return {std::move(windowPtr), std::move(inputPtr)};
 }
 
