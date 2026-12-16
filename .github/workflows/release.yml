@@ -30,6 +30,7 @@ jobs:
   build_macos:
     needs: [prepare]
     uses: ./.github/workflows/macos.yml
+    secrets: inherit
     with:
       build_name: '${{ needs.prepare.outputs.build_name }}'
       version_patch: '${{ needs.prepare.outputs.version_patch }}'

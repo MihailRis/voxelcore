@@ -27,6 +27,7 @@ int main(int argc, char** argv) {
         if (!parse_cmdline(argc, argv, coreParameters)) {
             return EXIT_SUCCESS;
         }
+        coreParameters.setupDefaultFolders();
         logger.debug() << "sub-process depth: "
                        << coreParameters.subProcessDepth;
     } catch (const std::runtime_error& err) {
