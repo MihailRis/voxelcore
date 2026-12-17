@@ -206,6 +206,12 @@ public:
         size_t size
     );
 
+    /// @brief Get compressed chunk data (see compressed_chunks)
+    /// @param x chunk.x
+    /// @param z chunk.z
+    /// @return compressed chunk data bytes
+    std::vector<ubyte> getCompressedChunk(int x, int z);
+
     /// @brief Get chunk voxels data
     /// @param x chunk.x
     /// @param z chunk.z

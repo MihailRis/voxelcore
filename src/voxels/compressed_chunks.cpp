@@ -8,6 +8,29 @@
 
 inline constexpr int HAS_VOXELS = 0x1;
 inline constexpr int HAS_METADATA = 0x2;
+inline constexpr int VOXELS_EXTRLE16 = 0x4;
+
+std::vector<ubyte> compressed_chunks::encodeExtrle16(
+    const ubyte* rleVoxelData,
+    size_t rleVoxelSize,
+    const ubyte* metadataData,
+    size_t metadataSize
+) {
+    static constexpr ubyte emptyMetadata[sizeof(uint16_t)] {};
+    if (metadataData == nullptr) {
+        metadataData = emptyMetadata;
+        metadataSize = sizeof(emptyMetadata);
+    }
+
+    ByteBuilder builder(2 + 8 + rleVoxelSize + metadataSize);
+    builder.put(HAS_VOXELS | HAS_METADATA | VOXELS_EXTRLE16); // flags
+    builder.put(0); // reserved
+    builder.putInt32(rleVoxelSize);
+    builder.put(rleVoxelData, rleVoxelSize);
+    builder.putInt32(metadataSize);
+    builder.put(metadataData, metadataSize);
+    return builder.build();
+}
 
 std::vector<ubyte> compressed_chunks::encode(
     const ubyte* data,
@@ -40,12 +63,26 @@ std::vector<ubyte> compressed_chunks::encode(const Chunk& chunk) {
     return encode(data.get(), chunk.blocksMetadata, rleBuffer);
 }
 
-static void read_voxel_data(ByteReader& reader, util::Buffer<ubyte>& dst) {
+static void read_voxel_data(
+    ByteReader& reader, util::Buffer<ubyte>& dst, bool isExtrle16
+) {
     size_t gzipCompressedSize = reader.getInt32();
-        
+    if (isExtrle16) {
+        const auto decoded = extrle::decode16(
+            reader.pointer(), gzipCompressedSize, dst.data(), dst.size()
+        );
+        if (decoded != dst.size()) {
+            throw std::runtime_error(
+                "expected decompressed size " + std::to_string(dst.size()) +
+                " got " + std::to_string(decoded)
+            );
+        }
+        reader.skip(gzipCompressedSize);
+        return;
+    }
+
     auto rleData = gzip::decompress(reader.pointer(), gzipCompressedSize);
     reader.skip(gzipCompressedSize);
-
     extrle::decode16(rleData.data(), rleData.size(), dst.data(), dst.size());
 }
 
@@ -60,7 +97,7 @@ void compressed_chunks::decode(
     if (flags & HAS_VOXELS) {
         /// world.get_chunk_data is only available in the main Lua state
         static util::Buffer<ubyte> voxelData (CHUNK_DATA_LEN);
-        read_voxel_data(reader, voxelData);
+        read_voxel_data(reader, voxelData, flags & VOXELS_EXTRLE16);
         // TODO: move somewhere in Chunk
         auto src = reinterpret_cast<const uint16_t*>(voxelData.data());
         for (size_t i = 0; i < CHUNK_VOL; i++) {
@@ -93,7 +130,7 @@ void compressed_chunks::save(
     reader.skip(1); // reserved byte
     if (flags & HAS_VOXELS) {
         util::Buffer<ubyte> voxelData (CHUNK_DATA_LEN);
-        read_voxel_data(reader, voxelData);
+        read_voxel_data(reader, voxelData, flags & VOXELS_EXTRLE16);
         regions.put(
             x, z, REGION_LAYER_VOXELS, voxelData.release(), CHUNK_DATA_LEN
         );
