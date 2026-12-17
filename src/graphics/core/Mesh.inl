@@ -1,7 +1,7 @@
 #pragma once
 
 #include "MeshData.hpp"
-#include "gl_util.hpp"
+#include "graphics/backend/Device.hpp"
 
 template <typename VertexStructure>
 inline std::vector<IndexBufferData> convert_to_ibd(const MeshData<VertexStructure>& data) {
@@ -27,47 +27,22 @@ Mesh<VertexStructure>::Mesh(
     size_t vertices,
     std::vector<IndexBufferData> indices
 )
-    : vao(0), vbo(0), ibos(), vertexCount(0) {
+    : vertexCount(0) {
     static_assert(
         calc_size(VertexStructure::ATTRIBUTES) == sizeof(VertexStructure)
     );
-    
-    const auto& attrs = VertexStructure::ATTRIBUTES;
     MeshStats::meshesCount++;
 
-    glGenVertexArrays(1, &vao);
-    glGenBuffers(1, &vbo);
-
-    glBindVertexArray(vao);
-    reload(vertexBuffer, vertices, std::move(indices), false);
-
-    // attributes
-    int offset = 0;
-    for (int i = 0; attrs[i].count; i++) {
-        const VertexAttribute& attr = attrs[i];
-        glVertexAttribPointer(
-            i,
-            attr.count,
-            gl::to_glenum(attr.type),
-            attr.normalized,
-            sizeof(VertexStructure),
-            (GLvoid*)(size_t)offset
-        );
-        glEnableVertexAttribArray(i);
-        offset += attr.size();
-    }
-
-    glBindVertexArray(0);
+    id = gfx::device().createMesh(
+        VertexStructure::ATTRIBUTES, sizeof(VertexStructure)
+    );
+    reload(vertexBuffer, vertices, indices, false);
 }
 
 template <typename VertexStructure>
 Mesh<VertexStructure>::~Mesh() {
     MeshStats::meshesCount--;
-    glDeleteVertexArrays(1, &vao);
-    glDeleteBuffers(1, &vbo);
-    for (int i = 0; i < ibos.size(); i++) {
-        glDeleteBuffers(1, &ibos[i].ibo);
-    }
+    gfx::device().destroyMesh(id);
 }
 
 template <typename VertexStructure>
@@ -78,66 +53,38 @@ void Mesh<VertexStructure>::reload(
     bool streaming
 ) {
     this->vertexCount = vertexCount;
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    if (vertexBuffer != nullptr && vertexCount != 0) {
-        glBufferData(
-            GL_ARRAY_BUFFER,
-            vertexCount * sizeof(VertexStructure),
-            vertexBuffer,
-            streaming ? GL_STREAM_DRAW : GL_STATIC_DRAW
-        );
-    } else {
-        glBufferData(
-            GL_ARRAY_BUFFER, 0, {}, streaming ? GL_STREAM_DRAW : GL_STATIC_DRAW
-        );
-    }
-
-    for (int i = 0; i < ibos.size(); i++) {
-        glDeleteBuffers(1, &ibos[i].ibo);
-    }
-    ibos.clear();
-
-    for (int i = 0; i < indices.size(); i++) {
-        const auto& indexBuffer = indices[i];
-        ibos.push_back(IndexBuffer {0, 0});
-        glGenBuffers(1, &ibos[i].ibo);
-        ibos[i].indexCount = indexBuffer.indicesCount;
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibos[i].ibo);
-        glBufferData(
-            GL_ELEMENT_ARRAY_BUFFER,
-            sizeof(uint32_t) * indexBuffer.indicesCount,
-            indexBuffer.indices,
-            GL_STATIC_DRAW
-        );
+    const bool empty = vertexBuffer == nullptr || vertexCount == 0;
+    gfx::device().reloadMesh(
+        id,
+        empty ? nullptr : vertexBuffer,
+        empty ? 0 : vertexCount * sizeof(VertexStructure),
+        indices,
+        streaming
+    );
+    indexCounts.clear();
+    for (const auto& indexBuffer : indices) {
+        indexCounts.push_back(indexBuffer.indicesCount);
     }
 }
 
 template <typename VertexStructure>
-void Mesh<VertexStructure>::draw(unsigned int primitive, int iboIndex) const {
+void Mesh<VertexStructure>::draw(DrawPrimitive primitive, int iboIndex) const {
     MeshStats::drawCalls++;
     
-    if (!ibos.empty()) {
-        if (iboIndex < ibos.size()) {
-            size_t indexCount = ibos.at(iboIndex).indexCount;
-            glBindVertexArray(vao);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibos[iboIndex].ibo);
-            glDrawElements(
-                primitive, indexCount, GL_UNSIGNED_INT, nullptr
-            );
-            glBindVertexArray(0);
-            MeshStats::vertices += indexCount;
+    if (!indexCounts.empty()) {
+        if (iboIndex < indexCounts.size()) {
+            gfx::device().drawIndexed(id, primitive, iboIndex);
+            MeshStats::vertices += indexCounts[iboIndex];
         }
     } else if (vertexCount > 0) {
-        glBindVertexArray(vao);
-        glDrawArrays(primitive, 0, vertexCount);
-        glBindVertexArray(0);
+        gfx::device().draw(id, primitive, vertexCount);
         MeshStats::vertices += vertexCount;
     }
 }
 
 template <typename VertexStructure>
 void Mesh<VertexStructure>::draw() const {
-    draw(GL_TRIANGLES);
+    draw(DrawPrimitive::triangle);
 }
 
 template <typename VertexStructure>
@@ -152,9 +99,6 @@ void Mesh<VertexStructure>::drawInstanced(
     }
     MeshStats::drawCalls++;
 
-    glBindVertexArray(vao);
-    instances.bind(count_attributes(VertexStructure::ATTRIBUTES), first);
-    glDrawArraysInstanced(GL_TRIANGLES, 0, vertexCount, count);
-    glBindVertexArray(0);
+    gfx::device().drawInstanced(id, vertexCount, instances.view(first, count));
     MeshStats::vertices += vertexCount * count;
 }

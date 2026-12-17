@@ -1,7 +1,5 @@
 #include "Skybox.hpp"
 
-#include <GL/glew.h>
-
 #include <cmath>
 #include <glm/glm.hpp>
 #include <glm/gtc/constants.hpp>
@@ -9,6 +7,7 @@
 #include <limits>
 
 #include "assets/Assets.hpp"
+#include "graphics/backend/Device.hpp"
 #include "graphics/core/Batch3D.hpp"
 #include "graphics/core/Cubemap.hpp"
 #include "graphics/core/DrawContext.hpp"
@@ -162,11 +161,7 @@ void Skybox::setMode(SkyMode mode) {
     uint size = mode == SkyMode::BOX ? this->size : 1U;
     prevT = std::numeric_limits<float>().min();
 
-    uint fboid;
-    glGenFramebuffers(1, &fboid);
     fbo = std::make_unique<Framebuffer>(
-        fboid,
-        false,
         std::make_unique<Cubemap>(size, size, ImageFormat::RGB888)
     );
 }
@@ -197,15 +192,9 @@ void Skybox::refresh(
         assert(cubemap != nullptr);
 
         for (int face = 0; face < 6; face++) {
-            glFramebufferTexture2D(
-                GL_FRAMEBUFFER,
-                GL_COLOR_ATTACHMENT0,
-                GL_TEXTURE_CUBE_MAP_POSITIVE_X + face,
-                cubemap->getId(),
-                0
-            );
-            glClearColor(tint.r, tint.g, tint.b, 1);
-            glClear(GL_COLOR_BUFFER_BIT);
+            gfx::device().attachCubemapFace(cubemap->getId(), face);
+            gfx::device().setClearColor(glm::vec4(tint, 1.0f));
+            gfx::device().clear(true, false);
         }
         return;
     }
@@ -288,13 +277,7 @@ void Skybox::refreshFace(uint face, Cubemap& cubemap) {
         {0.0f, 0.0f, -1.0f},
         {0.0f, 0.0f, 1.0f},
     };
-    glFramebufferTexture2D(
-        GL_FRAMEBUFFER,
-        GL_COLOR_ATTACHMENT0,
-        GL_TEXTURE_CUBE_MAP_POSITIVE_X + face,
-        cubemap.getId(),
-        0
-    );
+    gfx::device().attachCubemapFace(cubemap.getId(), face);
     shader.uniform3f("u_xaxis", xaxs[face]);
     shader.uniform3f("u_yaxis", yaxs[face]);
     shader.uniform3f("u_zaxis", zaxs[face]);

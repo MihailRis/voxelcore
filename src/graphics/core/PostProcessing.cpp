@@ -1,7 +1,5 @@
 #include "PostProcessing.hpp"
 
-#include <GL/glew.h>
-
 #include "Mesh.hpp"
 #include "Shader.hpp"
 #include "GBuffer.hpp"
@@ -10,6 +8,7 @@
 #include "DrawContext.hpp"
 #include "PostEffect.hpp"
 #include "assets/Assets.hpp"
+#include "graphics/backend/Device.hpp"
 #include "window/Camera.hpp"
 
 #include <stdexcept>
@@ -19,6 +18,7 @@
 // TODO: REFACTOR WHOLE RENDER ENGINE
 
 using namespace advanced_pipeline;
+using namespace gfx;
 
 PostProcessing::PostProcessing(size_t effectSlotsCount)
     : effectSlots(effectSlotsCount) {
@@ -44,18 +44,16 @@ PostProcessing::PostProcessing(size_t effectSlotsCount)
             0.0f);
         ssaoNoise.push_back(noise);
     }  
-    glGenTextures(1, &noiseTexture);
-    glBindTexture(GL_TEXTURE_2D, noiseTexture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, res, res, 0, GL_RGB, GL_FLOAT, ssaoNoise.data());
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    TextureDesc desc {};
+    desc.format = TextureFormat::RGB16F;
+    desc.width = res;
+    desc.height = res;
+    desc.wrap = TextureWrap::REPEAT;
+    noiseTexture = device().createTexture(desc, ssaoNoise.data());
 }
 
 PostProcessing::~PostProcessing() {
-    glDeleteTextures(1, &noiseTexture);
+    device().destroyTexture(noiseTexture);
 }
 
 void PostProcessing::use(DrawContext& context, bool gbufferPipeline) {
@@ -130,10 +128,10 @@ void PostProcessing::renderDeferredShading(
     // Generating ssao
     gbuffer->bindBuffers();
 
-    glActiveTexture(GL_TEXTURE0 + TARGET_SSAO);
-    glBindTexture(GL_TEXTURE_2D, noiseTexture);
+    device().setTextureUnit(TARGET_SSAO);
+    device().bindTexture(TextureType::TEXTURE_2D, noiseTexture);
 
-    glActiveTexture(GL_TEXTURE0);
+    device().setTextureUnit(0);
 
     auto& ssaoEffect = assets.require<PostEffect>("ssao");
     auto& shader = ssaoEffect.use();
@@ -154,10 +152,10 @@ void PostProcessing::renderDeferredShading(
         auto ctx = context.sub();
         ctx.setFramebuffer(fbo.get());
 
-        glActiveTexture(GL_TEXTURE0 + TARGET_SSAO);
+        device().setTextureUnit(TARGET_SSAO);
         gbuffer->bindSSAOBuffer();
 
-        glActiveTexture(GL_TEXTURE0);
+        device().setTextureUnit(0);
 
         gbuffer->bindBuffers();
 
@@ -193,7 +191,7 @@ void PostProcessing::render(
     const auto& vp = context.getViewport();
     refreshFbos(vp.x, vp.y);
 
-    glActiveTexture(GL_TEXTURE0);
+    device().setTextureUnit(0);
     fbo->getTexture()->bind();
 
     if (totalPasses == 0) {

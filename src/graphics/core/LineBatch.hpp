@@ -13,16 +13,31 @@ class Mesh;
 struct LineVertex {
     glm::vec3 position;
     glm::vec4 color;
+};
+
+/// @brief Vertex of a line expanded to a quad
+struct LineQuadVertex {
+    glm::vec3 position;
+    glm::vec4 color;
+    /// @brief Other end of the line
+    glm::vec3 other;
+    /// @brief Signed half width (pixels) and viewport size
+    glm::vec3 params;
 
     static constexpr VertexAttribute ATTRIBUTES[] {
         {VertexAttribute::Type::FLOAT, false, 3},
         {VertexAttribute::Type::FLOAT, false, 4},
+        {VertexAttribute::Type::FLOAT, false, 3},
+        {VertexAttribute::Type::FLOAT, false, 3},
         {{}, 0}};
 };
 
+/// @brief Lines are drawn as screen-space quads, so line width is supported
+/// by all graphics APIs. Width is taken from the device at flush.
 class LineBatch : public Flushable {
-    std::unique_ptr<Mesh<LineVertex>> mesh;
+    std::unique_ptr<Mesh<LineQuadVertex>> mesh;
     std::unique_ptr<LineVertex[]> buffer;
+    std::unique_ptr<LineQuadVertex[]> quads;
     size_t index;
     size_t capacity;
 public:

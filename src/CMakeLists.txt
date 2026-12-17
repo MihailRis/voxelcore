@@ -27,6 +27,10 @@ find_package(PNG REQUIRED)
 find_package(CURL REQUIRED)
 find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
 find_package(SDL3 CONFIG REQUIRED)
+find_package(glslang CONFIG REQUIRED)
+find_package(spirv_cross_core CONFIG REQUIRED)
+find_package(spirv_cross_glsl CONFIG REQUIRED)
+find_package(spirv_cross_hlsl CONFIG REQUIRED)
 find_package(Freetype REQUIRED)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -79,6 +83,12 @@ target_include_directories(VoxelCoreSrc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(
     VoxelCoreSrc
     PRIVATE SDL3::SDL3
+            glslang::glslang
+            glslang::glslang-default-resource-limits
+            glslang::SPIRV
+            spirv-cross-core
+            spirv-cross-glsl
+            spirv-cross-hlsl
             OpenGL::GL
             GLEW::GLEW
             ZLIB::ZLIB

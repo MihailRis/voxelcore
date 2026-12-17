@@ -4,7 +4,7 @@
 
 #include "MeshData.hpp"
 #include "InstanceBuffer.hpp"
-
+#include "commons.hpp"
 
 struct MeshStats {
     static int meshesCount;
@@ -12,20 +12,12 @@ struct MeshStats {
     static int vertices;
 };
 
-struct IndexBufferData {
-    const uint32_t* indices;
-    size_t indicesCount;
-};
-
 template <typename VertexStructure>
 class Mesh {
-    struct IndexBuffer {
-        unsigned int ibo;
-        size_t indexCount;
-    };
-    unsigned int vao;
-    unsigned int vbo;
-    std::vector<IndexBuffer> ibos;
+    /// @brief Device mesh id
+    unsigned int id;
+    /// @brief Indices count for each index buffer
+    std::vector<size_t> indexCounts;
     size_t vertexCount;
 public:
     explicit Mesh(const MeshData<VertexStructure>& data);
@@ -41,8 +33,7 @@ public:
 
     ~Mesh();
 
-    /// @brief Update GL vertex and index buffers data without changing VAO
-    /// attributes
+    /// @brief Update vertex and index buffers data
     /// @param vertexBuffer vertex data buffer
     /// @param vertexCount number of vertices in new buffer
     /// @param indices indices buffer
@@ -62,7 +53,7 @@ public:
 
     /// @brief Draw mesh with specified primitives type
     /// @param iboIndex index of used element buffer
-    void draw(unsigned int primitive, int iboIndex = 0) const;
+    void draw(DrawPrimitive primitive, int iboIndex = 0) const;
 
     /// @brief Draw mesh as triangles
     void draw() const;

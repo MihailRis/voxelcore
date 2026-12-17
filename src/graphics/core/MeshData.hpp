@@ -53,6 +53,11 @@ inline constexpr int count_attributes(const VertexAttribute attrs[]) {
     return count;
 }
 
+struct IndexBufferData {
+    const uint32_t* indices;
+    size_t indicesCount;
+};
+
 /// @brief Raw mesh data structure
 template<typename VertexStructure>
 struct MeshData {

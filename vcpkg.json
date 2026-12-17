@@ -4,8 +4,13 @@
     "dependencies": [
       "opengl",
       "openal-soft",
-      "sdl3",
+      {
+        "name": "sdl3",
+        "features": ["vulkan"]
+      },
       "glew",
+      "glslang",
+      "spirv-cross",
       "glm",
       "libpng",
       "zlib",

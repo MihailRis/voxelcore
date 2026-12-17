@@ -55,6 +55,7 @@ SettingsHandler::SettingsHandler(EngineSettings& settings) {
     builder.add("limit-fps-iconified", &settings.display.limitFpsIconified);
     builder.add("window-mode", &settings.display.windowMode);
     builder.add("adaptive-menu-fps", &settings.display.adaptiveFpsInMenu);
+    builder.add("renderer", &settings.display.renderer);
 
     builder.addSection("camera");
     builder.add("sensitivity", &settings.camera.sensitivity);

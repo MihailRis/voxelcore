@@ -1,7 +1,5 @@
 #include "window/Window.hpp"
 
-#include <GL/glew.h>
-
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -11,12 +9,13 @@
 #include <string>
 #include <tuple>
 #include <type_traits>
-#include <unordered_set>
 #include <vector>
 
 #include "debug/Logger.hpp"
+#include "graphics/backend/Device.hpp"
+#include "graphics/backend/gl/GLDevice.hpp"
+#include "graphics/backend/sdlgpu/GPUDevice.hpp"
 #include "graphics/core/ImageData.hpp"
-#include "graphics/core/Texture.hpp"
 #include "sdl_keycodes.hpp"
 #include "settings.hpp"
 #include "util/ObjectsKeeper.hpp"
@@ -24,120 +23,6 @@
 #include "window/input.hpp"
 
 static debug::Logger logger("window");
-
-static std::unordered_set<std::string> supported_gl_extensions;
-
-static void init_gl_extensions_list() {
-    GLint numExtensions = 0;
-    glGetIntegerv(GL_NUM_EXTENSIONS, &numExtensions);
-
-    for (GLint i = 0; i < numExtensions; ++i) {
-        const char *ext = reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, i));
-        if (ext) {
-            supported_gl_extensions.insert(ext);
-        }
-    }
-}
-
-[[maybe_unused]]
-static bool is_gl_extension_supported(const char *extension) {
-    if (!extension || !*extension) {
-        return false;
-    }
-    return supported_gl_extensions.find(extension) != supported_gl_extensions.end();
-}
-
-#ifndef __APPLE__
-static const char* gl_error_name(int error) {
-    switch (error) {
-        case GL_DEBUG_TYPE_ERROR: return "ERROR";
-        case GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR: return "DEPRECATED_BEHAVIOR";
-        case GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR: return "UNDEFINED_BEHAVIOR";
-        case GL_DEBUG_TYPE_PORTABILITY: return "PORTABILITY";
-        case GL_DEBUG_TYPE_PERFORMANCE: return "PERFORMANCE";
-        case GL_DEBUG_TYPE_OTHER: return "OTHER";
-    }
-    return "UNKNOWN";
-}
-
-static const char* gl_severity_name(int severity) {
-    switch (severity) {
-        case GL_DEBUG_SEVERITY_LOW: return "LOW";
-        case GL_DEBUG_SEVERITY_MEDIUM: return "MEDIUM";
-        case GL_DEBUG_SEVERITY_HIGH: return "HIGH";
-        case GL_DEBUG_SEVERITY_NOTIFICATION: return "NOTIFICATION";
-    }
-    return "UNKNOWN";
-}
-
-static void GLAPIENTRY gl_message_callback(
-    GLenum source,
-    GLenum type,
-    GLuint id,
-    GLenum severity,
-    GLsizei length,
-    const GLchar* message,
-    const void* userParam
-) {
-    if (severity == GL_DEBUG_SEVERITY_NOTIFICATION) {
-        return;
-    }
-    if (!ENGINE_DEBUG_BUILD && severity != GL_DEBUG_SEVERITY_HIGH) {
-        return;
-    }
-    logger.warning() << "GL:" << gl_error_name(type) << ":"
-              << gl_severity_name(severity) << ": " << message;
-}
-#endif
-
-static bool initialize_gl(int width, int height) {
-    glewExperimental = GL_TRUE;
-
-    GLenum glewErr = glewInit();
-    if (glewErr != GLEW_OK) {
-        if (glewErr == GLEW_ERROR_NO_GLX_DISPLAY) {
-            // see issue #240
-            logger.warning()
-                << "glewInit() returned GLEW_ERROR_NO_GLX_DISPLAY; ignored";
-        } else {
-            logger.error() << "failed to initialize GLEW:\n"
-                           << glewGetErrorString(glewErr);
-            return false;
-        }
-    }
-
-    init_gl_extensions_list();
-
-#ifndef __APPLE__
-    if (is_gl_extension_supported("GL_KHR_debug")) {
-        glEnable(GL_DEBUG_OUTPUT);
-        glDebugMessageCallback(gl_message_callback, nullptr);
-    }
-#endif
-
-    glViewport(0, 0, width, height);
-    glClearColor(0.0f, 0.0f, 0.0f, 1);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-    GLint maxTextureSize[1] {static_cast<GLint>(Texture::MAX_RESOLUTION)};
-    glGetIntegerv(GL_MAX_TEXTURE_SIZE, maxTextureSize);
-    if (maxTextureSize[0] > 0) {
-        Texture::MAX_RESOLUTION = maxTextureSize[0];
-        logger.info() << "max texture size is " << Texture::MAX_RESOLUTION;
-    }
-
-    const GLubyte* vendor = glGetString(GL_VENDOR);
-    const GLubyte* renderer = glGetString(GL_RENDERER);
-    logger.info() << "GL Vendor: " << reinterpret_cast<const char*>(vendor);
-    logger.info() << "GL Renderer: " << reinterpret_cast<const char*>(renderer);
-
-    int version = SDL_GetVersion();
-    logger.info() << "SDL: " << SDL_VERSIONNUM_MAJOR(version) << "."
-                  << SDL_VERSIONNUM_MINOR(version) << "."
-                  << SDL_VERSIONNUM_MICRO(version);
-    return true;
-}
 
 /// @brief Log SDL error if the call failed
 static bool check_sdl(bool success, const char* action) {
@@ -384,7 +269,6 @@ public:
     SDLWindow(
         SDLInput& sdlInput,
         SDL_Window* window,
-        SDL_GLContext context,
         DisplaySettings* settings,
         int width,
         int height
@@ -392,8 +276,7 @@ public:
         : Window({width, height}),
           input(sdlInput),
           settings(settings),
-          window(window),
-          context(context) {
+          window(window) {
     }
 
     ~SDLWindow() {
@@ -401,7 +284,7 @@ public:
             SDL_DestroyCursor(cursor);
             cursor = nullptr;
         }
-        SDL_GL_DestroyContext(context);
+        gfx::device().shutdown();
         SDL_DestroyWindow(window);
         SDL_Quit();
     }
@@ -411,7 +294,7 @@ public:
     }
 
     void swapBuffers() override {
-        SDL_GL_SwapWindow(window);
+        gfx::device().present();
         resetScissor();
         if (framerate > 0) {
             auto elapsedTime = time() - prevSwap;
@@ -504,7 +387,10 @@ public:
             SDL_SetWindowResizable(window, windowed);
 
             SDL_Rect area {
-                posX, posY, settings->width.get(), settings->height.get()
+                posX,
+                posY,
+                static_cast<int>(settings->width.get()),
+                static_cast<int>(settings->height.get())
             };
             if (!windowed) {
                 check_sdl(
@@ -564,7 +450,7 @@ public:
     }
 
     void setSize(int width, int height) {
-        glViewport(0, 0, width, height);
+        gfx::device().setViewport(width, height);
         size = {width, height};
 
         if (mode == WindowMode::WINDOWED && !isMaximized()) {
@@ -575,7 +461,7 @@ public:
 
     void pushScissor(glm::vec4 area) override {
         if (scissorStack.empty()) {
-            glEnable(GL_SCISSOR_TEST);
+            gfx::device().setScissorTest(true);
         }
         scissorStack.push(scissorArea);
     
@@ -589,9 +475,9 @@ public:
         area.w = glm::min(area.w, scissorArea.w);
     
         if (area.z < 0.0f || area.w < 0.0f) {
-            glScissor(0, 0, 0, 0);
+            gfx::device().setScissor(0, 0, 0, 0);
         } else {
-            glScissor(
+            gfx::device().setScissor(
                 area.x,
                 size.y - area.w,
                 std::max(0, static_cast<int>(glm::ceil(area.z - area.x))),
@@ -604,7 +490,7 @@ public:
     void resetScissor() override {
         scissorArea = glm::vec4(0.0f, 0.0f, size.x, size.y);
         scissorStack = std::stack<glm::vec4>();
-        glDisable(GL_SCISSOR_TEST);
+        gfx::device().setScissorTest(false);
     }
 
     void popScissor() override {
@@ -615,9 +501,9 @@ public:
         glm::vec4 area = scissorStack.top();
         scissorStack.pop();
         if (area.z < 0.0f || area.w < 0.0f) {
-            glScissor(0, 0, 0, 0);
+            gfx::device().setScissor(0, 0, 0, 0);
         } else {
-            glScissor(
+            gfx::device().setScissor(
                 area.x,
                 size.y - area.w,
                 std::max(0, static_cast<int>(area.z - area.x)),
@@ -625,24 +511,22 @@ public:
             );
         }
         if (scissorStack.empty()) {
-            glDisable(GL_SCISSOR_TEST);
+            gfx::device().setScissorTest(false);
         }
         scissorArea = area;
     }
 
     std::unique_ptr<ImageData> takeScreenshot() override {
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
         auto data = std::make_unique<ubyte[]>(size.x * size.y * 3);
-        glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, size.x, size.y, GL_RGB, GL_UNSIGNED_BYTE, data.get());
+        gfx::device().readScreen(size.x, size.y, data.get());
         return std::make_unique<ImageData>(
-            ImageFormat::RGB888, size.x, size.y, data.release()
+            ImageFormat::RGB888, size.x, size.y, std::move(data)
         );
     }
 
     void setFramerate(int framerate) override {
         if ((framerate != -1) != (this->framerate != -1)) {
-            SDL_GL_SetSwapInterval(framerate == -1 ? 1 : 0);
+            gfx::device().setVSync(framerate == -1);
         }
         this->framerate = framerate;
     }
@@ -650,7 +534,6 @@ public:
     void onEvent(const SDL_Event& event);
 private:
     SDL_Window* window;
-    SDL_GLContext context;
     CursorShape cursor = CursorShape::ARROW;
     int framerate = -1;
     std::stack<glm::vec4> scissorStack;
@@ -779,44 +662,36 @@ static void setup_hints() {
     SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1");
 }
 
-static void setup_gl_attributes(int samples) {
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
-#ifdef __APPLE__
-    SDL_GL_SetAttribute(
-        SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE
-    );
-    SDL_GL_SetAttribute(
-        SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG
-    );
-#endif
-    SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples > 0 ? 1 : 0);
-    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
-}
-
-static std::pair<SDL_Window*, SDL_GLContext> create_window(
-    const std::string& title, int width, int height, int samples
+/// @brief Create window and graphics device
+/// @param renderer graphics API name (opengl, vulkan, direct3d12)
+static SDL_Window* create_window(
+    const std::string& title,
+    int width,
+    int height,
+    int samples,
+    const std::string& renderer
 ) {
-    setup_gl_attributes(samples);
+    const bool opengl = renderer == "opengl";
+    if (opengl) {
+        gfx::gl::setup_attributes(samples);
+    }
     auto window = SDL_CreateWindow(
-        title.c_str(), width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
+        title.c_str(),
+        width,
+        height,
+        (opengl ? SDL_WINDOW_OPENGL : 0) | SDL_WINDOW_RESIZABLE
     );
     if (!check_sdl(window != nullptr, "create window")) {
-        return {nullptr, nullptr};
+        return nullptr;
     }
-    auto context = SDL_GL_CreateContext(window);
-    if (!check_sdl(context != nullptr, "create OpenGL context")) {
+    auto device = opengl ? gfx::gl::create_device(window)
+                         : gfx::sdlgpu::create_device(window, renderer);
+    if (device == nullptr) {
         SDL_DestroyWindow(window);
-        return {nullptr, nullptr};
+        return nullptr;
     }
-    return {window, context};
+    gfx::set_device(std::move(device));
+    return window;
 }
 
 std::tuple<
@@ -833,10 +708,20 @@ std::tuple<
         return {nullptr, nullptr};
     }
 
-    auto [window, context] = create_window(title, width, height, samples);
+    std::string renderer = settings->renderer.get();
+    if (renderer != "vulkan" && renderer != "direct3d12") {
+        renderer = "opengl";
+    }
+    logger.info() << "renderer: " << renderer;
+    auto window = create_window(title, width, height, samples, renderer);
+    if (window == nullptr && renderer != "opengl") {
+        logger.warning() << "falling back to OpenGL";
+        renderer = "opengl";
+        window = create_window(title, width, height, samples, renderer);
+    }
     if (window == nullptr && samples > 0) {
         logger.warning() << "retrying without multisampling";
-        std::tie(window, context) = create_window(title, width, height, 0);
+        window = create_window(title, width, height, 0, renderer);
     }
     if (window == nullptr) {
         SDL_Quit();
@@ -845,14 +730,13 @@ std::tuple<
     // actual size may differ from the requested one
     SDL_GetWindowSize(window, &width, &height);
 
-    if (!initialize_gl(width, height)) {
-        SDL_GL_DestroyContext(context);
-        SDL_DestroyWindow(window);
-        SDL_Quit();
-        return {nullptr, nullptr};
-    }
+    int version = SDL_GetVersion();
+    logger.info() << "SDL: " << SDL_VERSIONNUM_MAJOR(version) << "."
+                  << SDL_VERSIONNUM_MINOR(version) << "."
+                  << SDL_VERSIONNUM_MICRO(version);
 
-    SDL_GL_SetSwapInterval(1);
+    gfx::device().setViewport(width, height);
+    gfx::device().setVSync(true);
     // text input is used by the engine at any time
     check_sdl(SDL_StartTextInput(window), "start text input");
     input_util::initialize();
@@ -863,24 +747,24 @@ std::tuple<
 
     auto inputPtr = std::make_unique<SDLInput>(window);
     auto windowPtr = std::make_unique<SDLWindow>(
-        *inputPtr, window, context, settings, width, height
+        *inputPtr, window, settings, width, height
     );
     inputPtr->setHandler(windowPtr.get());
     return {std::move(windowPtr), std::move(inputPtr)};
 }
 
 void display::clear() {
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    gfx::device().clear(true, true);
 }
 
 void display::clearDepth() {
-    glClear(GL_DEPTH_BUFFER_BIT);
+    gfx::device().clear(false, true);
 }
 
 void display::setBgColor(glm::vec3 color) {
-    glClearColor(color.r, color.g, color.b, 1.0f);
+    gfx::device().setClearColor(glm::vec4(color, 1.0f));
 }
 
 void display::setBgColor(glm::vec4 color) {
-    glClearColor(color.r, color.g, color.b, color.a);
+    gfx::device().setClearColor(color);
 }

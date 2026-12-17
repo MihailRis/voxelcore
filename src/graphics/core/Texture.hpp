@@ -12,9 +12,9 @@ protected:
     uint id;
     uint width;
     uint height;
-    uint format;
 public:
-    Texture(uint id, uint width, uint height, ImageFormat imageFormat);
+    /// @param id device texture id. Texture object takes the ownership
+    Texture(uint id, uint width, uint height);
     Texture(const ubyte* data, uint width, uint height, ImageFormat format);
     virtual ~Texture();
 
@@ -46,5 +46,11 @@ public:
     }
 
     static std::unique_ptr<Texture> from(const ImageData* image);
+
+    /// @brief Create empty texture to use as framebuffer color attachment
+    static std::unique_ptr<Texture> createTarget(
+        uint width, uint height, ImageFormat format
+    );
+
     static uint MAX_RESOLUTION;
 };

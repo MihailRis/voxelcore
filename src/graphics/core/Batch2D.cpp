@@ -1,7 +1,7 @@
 #include "Batch2D.hpp"
 #include "Mesh.hpp"
 #include "Texture.hpp"
-#include "gl_util.hpp"
+#include "graphics/backend/Device.hpp"
 #include "maths/UVRegion.hpp"
 
 #include <cmath>
@@ -373,10 +373,10 @@ void Batch2D::flush() {
     if (index == 0)
         return;
     mesh->reload(buffer.get(), index, true);
-    mesh->draw(gl::to_glenum(primitive));
+    mesh->draw(primitive);
     index = 0;
 }
 
 void Batch2D::lineWidth(float width) {
-    glLineWidth(width);
+    gfx::device().setLineWidth(width);
 }

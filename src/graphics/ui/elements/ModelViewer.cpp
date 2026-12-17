@@ -4,6 +4,7 @@
 
 #include "assets/Assets.hpp"
 #include "assets/assets_util.hpp"
+#include "graphics/backend/Device.hpp"
 #include "graphics/commons/Model.hpp"
 #include "graphics/core/Batch2D.hpp"
 #include "graphics/core/Batch3D.hpp"
@@ -12,10 +13,6 @@
 #include "graphics/core/DrawContext.hpp"
 #include "window/Window.hpp"
 #include "../GUI.hpp"
-
-// TODO: remove
-// TODO: remove
-#include <GL/glew.h>
 
 using namespace gui;
 
@@ -124,20 +121,17 @@ void ModelViewer::draw(const DrawContext& pctx, const Assets& assets) {
     }
     fbo->resize(size.x, size.y);
     {
-        glDisable(GL_SCISSOR_TEST);
+        gfx::device().setScissorTest(false);
         auto ctx = pctx.sub();
         ctx.setFramebuffer(fbo.get());
         ctx.setViewport({size.x, size.y});
         ctx.setDepthTest(true);
         ctx.setCullFace(true);
-        GLfloat clearColor[4];
-        glGetFloatv(GL_COLOR_CLEAR_VALUE, clearColor);
-        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        const auto clearColor = gfx::device().getClearColor();
+        gfx::device().setClearColor(glm::vec4(0.0f));
         display::clear();
-        glClearColor(
-            clearColor[0], clearColor[1], clearColor[2], clearColor[3]
-        );
-        
+        gfx::device().setClearColor(clearColor);
+
         auto& ui3dShader = assets.require<Shader>("ui3d");
         ui3dShader.use();
         ui3dShader.uniformMatrix("u_apply", glm::mat4(1.0f));
@@ -154,7 +148,7 @@ void ModelViewer::draw(const DrawContext& pctx, const Assets& assets) {
             }
         }
         batch->flush();
-        glEnable(GL_SCISSOR_TEST);
+        gfx::device().setScissorTest(true);
     }
 
     auto pos = calcPos();

@@ -1,35 +1,22 @@
 #include "DrawContext.hpp"
 
-#include <GL/glew.h>
-
 #include <utility>
 
 #include "Batch2D.hpp"
 #include "Framebuffer.hpp"
+#include "graphics/backend/Device.hpp"
 #include "window/Window.hpp"
 
-static void set_blend_mode(BlendMode mode) {
-    switch (mode) {
-        case BlendMode::normal:
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            break;
-        case BlendMode::addition:
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-            break;
-        case BlendMode::inversion:
-            glBlendFunc(GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA);
-            break;
-        case BlendMode::coverage:
-            glBlendFuncSeparate(
-                GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA
-            );
-            break;
-        case BlendMode::premultiplied:
-            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-            break;
+using gfx::device;
+
+static void bind_texture(int unit, const Bindable* texture) {
+    device().setTextureUnit(unit);
+    if (texture == nullptr) {
+        device().bindTexture(gfx::TextureType::TEXTURE_2D, 0);
+    } else {
+        texture->bind();
     }
 }
-
 
 DrawContext::DrawContext(
     const DrawContext* parent, 
@@ -63,35 +50,27 @@ DrawContext::~DrawContext() {
         }
     }
 
-    glViewport(0, 0, parent->viewport.x, parent->viewport.y);
+    device().setViewport(parent->viewport.x, parent->viewport.y);
 
     if (depthMask != parent->depthMask) {
-        glDepthMask(parent->depthMask);
+        device().setDepthMask(parent->depthMask);
     }
     if (depthTest != parent->depthTest) {
-        if (depthTest) glDisable(GL_DEPTH_TEST);
-        else glEnable(GL_DEPTH_TEST);
+        device().setDepthTest(parent->depthTest);
     }
     if (cullFace != parent->cullFace) {
-        if (cullFace) glDisable(GL_CULL_FACE);
-        else glEnable(GL_CULL_FACE);
+        device().setCullFace(parent->cullFace);
     }
     if (blendMode != parent->blendMode) {
-        set_blend_mode(parent->blendMode);
+        device().setBlendMode(parent->blendMode);
     }
     if (lineWidth != parent->lineWidth) {
-        glLineWidth(parent->lineWidth);
+        device().setLineWidth(parent->lineWidth);
     }
 
     for (int i = 0; i < textures.size(); i++) {
-        auto texture = parent->textures[i];
-        if (textures[i] != texture) {
-            glActiveTexture(GL_TEXTURE0 + i);
-            if (texture == nullptr) {
-                glBindTexture(GL_TEXTURE_2D, 0);
-            } else {
-                texture->bind();
-            }
+        if (textures[i] != parent->textures[i]) {
+            bind_texture(i, parent->textures[i]);
         }
     }
 }
@@ -117,7 +96,7 @@ DrawContext DrawContext::sub(Flushable* flushable) const {
 
 void DrawContext::setViewport(const glm::uvec2& viewport) {
     this->viewport = viewport;
-    glViewport(0, 0, viewport.x, viewport.y);
+    device().setViewport(viewport.x, viewport.y);
 }
 
 void DrawContext::setFramebuffer(Bindable* fbo) {
@@ -133,36 +112,28 @@ void DrawContext::setDepthMask(bool flag) {
     if (depthMask == flag)
         return;
     depthMask = flag;
-    glDepthMask(GL_FALSE + flag);
+    device().setDepthMask(flag);
 }
 
 void DrawContext::setDepthTest(bool flag) {
     if (depthTest == flag)
         return;
     depthTest = flag;
-    if (flag) {
-        glEnable(GL_DEPTH_TEST);
-    } else {
-        glDisable(GL_DEPTH_TEST);
-    }
+    device().setDepthTest(flag);
 }
 
 void DrawContext::setCullFace(bool flag) {
     if (cullFace == flag)
         return;
     cullFace = flag;
-    if (flag) {
-        glEnable(GL_CULL_FACE);
-    } else {
-        glDisable(GL_CULL_FACE);
-    }
+    device().setCullFace(flag);
 }
 
 void DrawContext::setBlendMode(BlendMode mode) {
     if (blendMode == mode)
         return;
     blendMode = mode;
-    set_blend_mode(mode);
+    device().setBlendMode(mode);
 }
 
 void DrawContext::setScissors(const glm::vec4& area) {
@@ -172,15 +143,10 @@ void DrawContext::setScissors(const glm::vec4& area) {
 
 void DrawContext::setLineWidth(float width) {
     lineWidth = width;
-    glLineWidth(width);
+    device().setLineWidth(width);
 }
 
 void DrawContext::useTexture(int target, const Bindable* texture) {
-    glActiveTexture(GL_TEXTURE0 + target);
-    if (texture == nullptr) {
-        glBindTexture(GL_TEXTURE_2D, 0);
-    } else {
-        texture->bind();
-    }
+    bind_texture(target, texture);
     textures.at(target) = texture;
 }

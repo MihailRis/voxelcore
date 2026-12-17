@@ -30,13 +30,13 @@ private:
         uint color = 0;
         uint depth = 0;
 
-        Layer();
+        Layer(uint width, uint height);
         ~Layer() override;
 
         void bind() const override;
         void unbind() const override;
 
-        void allocate(uint width, uint height);
+        void resize(uint width, uint height);
     };
 
     uint width;

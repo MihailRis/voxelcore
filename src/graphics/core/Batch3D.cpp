@@ -299,7 +299,7 @@ void Batch3D::flush() {
 
 void Batch3D::flushPoints() {
     mesh->reload(buffer.get(), index, true);
-    mesh->draw(GL_POINTS);
+    mesh->draw(DrawPrimitive::point);
     index = 0;
 }
 

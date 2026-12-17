@@ -1,95 +1,46 @@
 #include "Framebuffer.hpp"
 
-#include <GL/glew.h>
-
 #include "Texture.hpp"
-#include "debug/Logger.hpp"
+#include "graphics/backend/Device.hpp"
 
-static debug::Logger logger("gl-framebuffer");
+using namespace gfx;
 
-Framebuffer::Framebuffer(uint fbo, uint depth, std::unique_ptr<Texture> texture)
-    : fbo(fbo), depth(depth), texture(std::move(texture)) {
-    if (this->texture) {
-        width = this->texture->getWidth();
-        height = this->texture->getHeight();
-    } else {
-        width = 0;
-        height = 0;
-    }
-}
-
-static std::unique_ptr<Texture> create_texture(
-    int width, int height, bool alpha
-) {
-    GLenum glformat = alpha ? GL_RGBA : GL_RGB;
-
-    GLuint textureid;
-    glGenTextures(1, &textureid);
-    glBindTexture(GL_TEXTURE_2D, textureid);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        glformat,
-        width,
-        height,
-        0,
-        glformat,
-        GL_UNSIGNED_BYTE,
-        nullptr
-    );
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glFramebufferTexture2D(
-        GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textureid, 0
-    );
-    return std::make_unique<Texture>(
-        textureid,
-        width,
-        height,
-        alpha ? ImageFormat::RGBA8888 : ImageFormat::RGB888
-    );
+Framebuffer::Framebuffer(std::unique_ptr<Texture> texture)
+    : depth(0),
+      width(texture->getWidth()),
+      height(texture->getHeight()),
+      texture(std::move(texture)) {
+    fbo = device().createFramebuffer({{this->texture->getId()}, 0});
 }
 
 Framebuffer::Framebuffer(uint width, uint height, bool alpha)
     : width(width), height(height) {
-    glGenFramebuffers(1, &fbo);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-
-    // Setup color attachment (texture)
-    texture = create_texture(width, height, alpha);
-
-    // Setup depth attachment
-    glGenRenderbuffers(1, &depth);
-    glBindRenderbuffer(GL_RENDERBUFFER, depth);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
-    glFramebufferRenderbuffer(
-        GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth
+    texture = Texture::createTarget(
+        width, height, alpha ? ImageFormat::RGBA8888 : ImageFormat::RGB888
     );
 
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        logger.error() << "framebuffer is not complete!";
-    }
+    TextureDesc depthDesc {};
+    depthDesc.format = TextureFormat::DEPTH24;
+    depthDesc.width = width;
+    depthDesc.height = height;
+    depth = device().createTexture(depthDesc);
 
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    fbo = device().createFramebuffer({{texture->getId()}, depth});
 }
 
 Framebuffer::~Framebuffer() {
-    glDeleteFramebuffers(1, &fbo);
-    glDeleteRenderbuffers(1, &depth);
-}
-
-void Framebuffer::setTexture(std::unique_ptr<Texture> texture) {
-    this->texture = std::move(texture);
+    device().destroyFramebuffer(fbo);
+    if (depth) {
+        device().destroyTexture(depth);
+    }
 }
 
 void Framebuffer::bind() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    device().bindFramebuffer(fbo);
 }
 
 void Framebuffer::unbind() const {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    device().bindFramebuffer(0);
 }
 
 void Framebuffer::resize(uint width, uint height) {
@@ -99,14 +50,11 @@ void Framebuffer::resize(uint width, uint height) {
     this->width = width;
     this->height = height;
 
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-
-    glBindRenderbuffer(GL_RENDERBUFFER, depth);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
-    glBindRenderbuffer(GL_RENDERBUFFER, 0);
-
+    if (depth) {
+        device().reloadTexture(depth, width, height, nullptr);
+    }
     texture->resize(width, height);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    device().bindFramebuffer(0);
 }
 
 Texture* Framebuffer::getTexture() const {

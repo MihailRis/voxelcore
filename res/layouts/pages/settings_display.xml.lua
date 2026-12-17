@@ -66,6 +66,19 @@ function on_open()
         "</select>", app.get_setting("display.window-mode"))
     )
 
+    document.root:add(string.format(
+        "<label>%s (%s)</label>",
+        gui.str("Renderer", "settings"),
+        gui.str("Restart required", "settings")
+    ))
+    document.root:add(string.format(
+        "<select context='settings' onselect='function(opt) app.set_setting(\"display.renderer\", opt) end' selected='%s'>"..
+            "<option value='opengl'>OpenGL</option>"..
+            "<option value='vulkan'>Vulkan</option>"..
+            "<option value='direct3d12'>DirectX 12</option>"..
+        "</select>", app.get_setting("display.renderer"))
+    )
+
     create_checkbox("camera.shaking", "Camera Shaking")
     create_checkbox("camera.inertia", "Camera Inertia")
     create_checkbox("camera.fov-effects", "Camera FOV Effects")

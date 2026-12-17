@@ -1,5 +1,6 @@
 #pragma once
 
+#include "graphics/backend/Device.hpp"
 #include "typedefs.hpp"
 
 #include <string>
@@ -12,20 +13,17 @@ class GLSLExtension;
 
 class Shader {
 public:
-    struct Source {
-        std::string file;
-        std::string code;
-    };
+    using Source = gfx::ShaderSource;
 private:
     static Shader* used;
     uint id;
-    std::unordered_map<std::string, uint> uniformLocations;
+    std::unordered_map<std::string, int> uniformLocations;
     
     // source code used for re-compiling shaders after updating defines
     Source vertexSource;
     Source fragmentSource;
     
-    uint getUniformLocation(const std::string& name);
+    int getUniformLocation(const std::string& name);
 public:
     static GLSLExtension* preprocessor;
 

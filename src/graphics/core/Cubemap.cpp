@@ -1,58 +1,35 @@
 #include "Cubemap.hpp"
-#include "gl_util.hpp"
 
-#include <GL/glew.h>
+#include "graphics/backend/Device.hpp"
 
-Cubemap::Cubemap(uint width, uint height, ImageFormat imageFormat) 
-  : Texture(0U, width, height, imageFormat) 
-{
-    glGenTextures(1, &id);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, id);
-    glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameterf(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+using namespace gfx;
 
-    for (uint face = 0; face < 6; face++) {
-        glTexImage2D(
-            GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 
-            0, 
-            format, 
-            width, 
-            height, 
-            0, 
-            format, 
-            GL_UNSIGNED_BYTE, 
-            nullptr
-        );
-    }
+static uint create_cubemap(uint width, uint height, ImageFormat format) {
+    TextureDesc desc {};
+    desc.type = TextureType::CUBEMAP;
+    desc.format = format == ImageFormat::RGBA8888 ? TextureFormat::RGBA8
+                                                  : TextureFormat::RGB8;
+    desc.width = width;
+    desc.height = height;
+    desc.minFilter = TextureFilter::LINEAR;
+    desc.magFilter = TextureFilter::LINEAR;
+    return device().createTexture(desc);
+}
+
+Cubemap::Cubemap(uint width, uint height, ImageFormat format)
+    : Texture(create_cubemap(width, height, format), width, height) {
 }
 
 void Cubemap::bind() const {
-    glBindTexture(GL_TEXTURE_CUBE_MAP, id);
+    device().bindTexture(TextureType::CUBEMAP, id);
 }
 
 void Cubemap::unbind() const {
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+    device().bindTexture(TextureType::CUBEMAP, 0);
 }
 
 void Cubemap::reload(const ubyte* data, uint width, uint height) {
     this->width = width;
     this->height = height;
-    glBindTexture(GL_TEXTURE_CUBE_MAP, id);
-    for (uint face = 0; face < 6; face++) {
-        glTexImage2D(
-            GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 
-            0, 
-            format, 
-            width, 
-            height, 
-            0, 
-            format, 
-            GL_UNSIGNED_BYTE, 
-            data
-        );
-    }
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+    device().reloadTexture(id, width, height, data);
 }

@@ -16,7 +16,7 @@ public:
     void bindBuffers() const;
     void bindSSAOBuffer() const;
 
-    void bindDepthBuffer(int drawFbo);
+    void bindDepthBuffer(uint drawFbo);
 
     void resize(uint width, uint height);
 
@@ -27,25 +27,15 @@ public:
 
     uint getSSAODownsample() const;
 private:
-    struct Buffer {
-        uint buffer;
-        const int internalformat;
-        const uint format;
-        const uint type;
-        const uint attachment;
-    };
-
     uint width;
     uint height;
 
+    uint colorBuffer;
+    uint positionsBuffer;
+    uint normalsBuffer;
+    uint emissionBuffer;
+    uint depthBuffer;
+    uint ssaoBuffer;
     uint fbo;
-    Buffer colorBuffer;
-    Buffer positionsBuffer;
-    Buffer normalsBuffer;
-    Buffer emissionBuffer;
-    Buffer depthBuffer;
     uint ssaoFbo;
-    Buffer ssaoBuffer;
-
-    void createBuffer(Buffer& buffer, int downsample = 1);
 };

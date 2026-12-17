@@ -22,6 +22,7 @@
 #include "engine/Engine.hpp"
 #include "frontend/ContentGfxCache.hpp"
 #include "frontend/LevelFrontend.hpp"
+#include "graphics/backend/Device.hpp"
 #include "graphics/commons/Model.hpp"
 #include "graphics/core/Atlas.hpp"
 #include "graphics/core/Batch3D.hpp"
@@ -406,7 +407,7 @@ void WorldRenderer::renderFrameClassic(
     }
 
     renderTranslucency(ctx, camera, postProcessing);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    gfx::device().bindFramebuffer(0);
 }
 
 void WorldRenderer::renderFrameAdvanced(
@@ -446,7 +447,7 @@ void WorldRenderer::renderFrameAdvanced(
     }
 
     renderTranslucency(ctx, camera, postProcessing);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    gfx::device().bindFramebuffer(0);
 }
 
 void WorldRenderer::renderFrame(
@@ -491,7 +492,7 @@ void WorldRenderer::renderFrame(
         bctx.useTexture(advanced_pipeline::TARGET_COLOR, nullptr);
         renderBlockOverlay(pctx);
     }
-    glActiveTexture(GL_TEXTURE0);
+    gfx::device().setTextureUnit(0);
 }
 
 

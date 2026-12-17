@@ -38,6 +38,8 @@ struct DisplaySettings {
     FlagSetting limitFpsIconified {false};
     /// @brief Adaptive framerate in menu (experimental)
     FlagSetting adaptiveFpsInMenu {false};
+    /// @brief Graphics API: opengl, vulkan, direct3d12 (requires restart)
+    StringSetting renderer {"opengl"};
 };
 
 struct ChunksSettings {

@@ -34,16 +34,10 @@ public:
 
 class TextureAnimator {
 public:
-    TextureAnimator();
-    ~TextureAnimator();
-
     void addAnimation(const TextureAnimation& animation) { animations.emplace_back(animation); };
     void addAnimations(const std::vector<TextureAnimation>& animations);
 
     void update(float delta);
 private:
-    uint fboR;
-    uint fboD;
-
     std::vector<TextureAnimation> animations;
 };

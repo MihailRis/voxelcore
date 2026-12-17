@@ -3,18 +3,18 @@
 #include <cstddef>
 
 #include "MeshData.hpp"
+#include "graphics/backend/Device.hpp"
 
 template <typename InstanceStructure>
 class InstanceBuffer {
-    unsigned int vbo;
-    size_t capacity;
+    uint id;
 public:
     InstanceBuffer();
     ~InstanceBuffer();
 
     void reload(const InstanceStructure* instances, size_t count);
 
-    void bind(int location, size_t first) const;
+    gfx::InstancesView view(size_t first, size_t count) const;
 };
 
 #include "graphics/core/InstanceBuffer.inl"

@@ -267,7 +267,7 @@ void ChunksRenderer::drawShadowsPass(
         }
         glm::mat4 model = glm::translate(glm::mat4(1.0f), coord);
         shader.uniformMatrix("u_model", model);
-        found->second.mesh->draw(GL_TRIANGLES, 
+        found->second.mesh->draw(DrawPrimitive::triangle, 
             glm::distance2(playerCamera.position * glm::vec3(1, 0, 1), 
                            (min + max) * 0.5f * glm::vec3(1, 0, 1)) < denseDistance2);
     }
@@ -348,7 +348,7 @@ void ChunksRenderer::drawChunks(
         );
         glm::mat4 model = glm::translate(glm::mat4(1.0f), coord);
         shader.uniformMatrix("u_model", model);
-        mesh.mesh->draw(GL_TRIANGLES, glm::distance2(camera.position * glm::vec3(1, 0, 1), 
+        mesh.mesh->draw(DrawPrimitive::triangle, glm::distance2(camera.position * glm::vec3(1, 0, 1), 
             (coord + glm::vec3(CHUNK_W * 0.5f, 0.0f, CHUNK_D * 0.5f))) < denseDistance2);
         visibleChunks++;
     }

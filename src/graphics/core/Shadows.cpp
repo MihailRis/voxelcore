@@ -5,9 +5,8 @@
 
 #include "Shadows.hpp"
 
-#include <GL/glew.h>
-
 #include "assets/Assets.hpp"
+#include "graphics/backend/Device.hpp"
 #include "graphics/core/DrawContext.hpp"
 #include "graphics/core/Shader.hpp"
 #include "graphics/core/commons.hpp"
@@ -16,50 +15,37 @@
 #include "world/World.hpp"
 
 using namespace advanced_pipeline;
+using namespace gfx;
 
 inline constexpr int MIN_SHADOW_MAP_RES = 512;
-inline constexpr GLenum TEXTURE_MAIN = GL_TEXTURE0;
 
 class ShadowMap {
 public:
     ShadowMap(int resolution) : resolution(resolution) {
-        glGenTextures(1, &depthMap);
-        glBindTexture(GL_TEXTURE_2D, depthMap);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT,
-            resolution, resolution, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_BORDER);
-        glTexParameteri(
-            GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE
-        );
-        float border[4] {1.0f, 1.0f, 1.0f, 1.0f};
-        glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, border);
-
-        glGenFramebuffers(1, &fbo);
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glFramebufferTexture2D(
-            GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthMap, 0
-        );
-        glDrawBuffer(GL_NONE);
-        glReadBuffer(GL_NONE);
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        TextureDesc desc {};
+        desc.format = TextureFormat::DEPTH24;
+        desc.width = resolution;
+        desc.height = resolution;
+        desc.minFilter = TextureFilter::LINEAR;
+        desc.magFilter = TextureFilter::LINEAR;
+        desc.wrap = TextureWrap::CLAMP_TO_WHITE_BORDER;
+        desc.depthCompare = true;
+        depthMap = device().createTexture(desc);
+        fbo = device().createFramebuffer({{}, depthMap});
     }
 
     ~ShadowMap() {
-        glDeleteFramebuffers(1, &fbo);
-        glDeleteTextures(1, &depthMap);
+        device().destroyFramebuffer(fbo);
+        device().destroyTexture(depthMap);
     }
 
     void bind(){
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glClear(GL_DEPTH_BUFFER_BIT);
+        device().bindFramebuffer(fbo);
+        device().clear(false, true);
     }
 
     void unbind() {
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        device().bindFramebuffer(0);
     }
     uint getDepthMap() const {
         return depthMap;
@@ -113,15 +99,15 @@ void Shadows::setup(Shader& shader, const Weather& weather) {
     shader.uniform1f("u_shadowsOpacity", shadowsOpacity); // TODO: make it configurable
     shader.uniform1f("u_shadowsSoftness", 1.0f + cloudsIntensity * 4); // TODO: make it configurable
 
-    glActiveTexture(GL_TEXTURE0 + TARGET_SHADOWS0);
+    device().setTextureUnit(TARGET_SHADOWS0);
     shader.uniform1i("u_shadows[0]", TARGET_SHADOWS0);
-    glBindTexture(GL_TEXTURE_2D, shadowMap->getDepthMap());
+    device().bindTexture(TextureType::TEXTURE_2D, shadowMap->getDepthMap());
 
-    glActiveTexture(GL_TEXTURE0 + TARGET_SHADOWS1);
+    device().setTextureUnit(TARGET_SHADOWS1);
     shader.uniform1i("u_shadows[1]", TARGET_SHADOWS1);
-    glBindTexture(GL_TEXTURE_2D, wideShadowMap->getDepthMap());
+    device().bindTexture(TextureType::TEXTURE_2D, wideShadowMap->getDepthMap());
 
-    glActiveTexture(TEXTURE_MAIN);
+    device().setTextureUnit(0);
 }
 
 void Shadows::refresh(

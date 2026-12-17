@@ -1,19 +1,8 @@
 #include "TextureAnimation.hpp"
 #include "Texture.hpp"
-#include "Framebuffer.hpp"
+#include "graphics/backend/Device.hpp"
 
-#include <GL/glew.h>
 #include <unordered_set>
-
-TextureAnimator::TextureAnimator() {
-    glGenFramebuffers(1, &fboR);
-    glGenFramebuffers(1, &fboD);
-}
-
-TextureAnimator::~TextureAnimator() {
-    glDeleteFramebuffers(1, &fboR);
-    glDeleteFramebuffers(1, &fboD);
-}
 
 void TextureAnimator::addAnimations(const std::vector<TextureAnimation>& animations) {
     for (const auto& elem : animations) {
@@ -43,35 +32,18 @@ void TextureAnimator::update(float delta) {
 
             changedTextures.insert(elemDstId);
 
-            glBindFramebuffer(GL_FRAMEBUFFER, fboD);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, elemDstId, 0);
+            int srcPosY = elem.srcTexture->getHeight() - frame.size.y - frame.srcPos.y; // vertical flip
 
-            glBindFramebuffer(GL_FRAMEBUFFER, fboR);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, elemSrcId, 0);
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fboD);
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, fboR);
-
-            float srcPosY = elem.srcTexture->getHeight() - frame.size.y - frame.srcPos.y; // vertical flip
-
-            glBlitFramebuffer(
-                frame.srcPos.x, srcPosY,
-                frame.srcPos.x + frame.size.x,    
-                srcPosY + frame.size.y,
-                frame.dstPos.x, frame.dstPos.y,    
-                frame.dstPos.x + frame.size.x,
-                frame.dstPos.y + frame.size.y,
-                GL_COLOR_BUFFER_BIT, GL_NEAREST
+            gfx::device().copyTextureRegion(
+                elemSrcId,
+                elemDstId,
+                {frame.srcPos.x, srcPosY},
+                frame.dstPos,
+                frame.size
             );
         }
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    for (auto& elem : changedTextures) {
-        glBindTexture(GL_TEXTURE_2D, elem);
-        glGenerateMipmap(GL_TEXTURE_2D);
+    for (uint texture : changedTextures) {
+        gfx::device().generateMipmaps(texture);
     }
-    glBindTexture(GL_TEXTURE_2D, 0);
 }
