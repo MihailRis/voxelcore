@@ -16,6 +16,8 @@ using namespace vec3;
 
 vec3::Model::~Model() = default;
 
+// local types must not clash with other translation units (ODR)
+namespace {
 enum AttributeType {
     POSITION = 0,
     UV,
@@ -43,6 +45,7 @@ struct VertexAttribute {
         return *this;
     }
 };
+}
 
 static VertexAttribute load_attribute(ByteReader& reader) {
     auto type = static_cast<AttributeType>(reader.get());

@@ -289,13 +289,20 @@ namespace {
         uint32_t cursor = 0;
         uint64_t frame = UINT64_MAX;
         uint64_t passUse = 0;
+        /// @brief Direct3D 12 tracks a single default state per buffer, so
+        /// vertex and index data must not share one buffer
+        SDL_GPUBufferUsageFlags usage = SDL_GPU_BUFFERUSAGE_VERTEX;
     };
 
     struct MeshRes {
         std::vector<VertexAttribute> attributes;
         uint32_t stride;
         BufferRes buffer;
+        BufferRes indexBuffer {
+            nullptr, 0, 0, UINT64_MAX, 0, SDL_GPU_BUFFERUSAGE_INDEX
+        };
         uint32_t vertexOffset = 0;
+        bool hasVertices = false;
         /// @brief Index buffers offsets and sizes
         std::vector<std::pair<uint32_t, uint32_t>> indices;
     };
@@ -448,8 +455,57 @@ class GPUDevice : public Device {
     bool alive = true;
     float lineWidth = 1.0f;
 
+    /// @brief SDL_GPU Direct3D 12 uniform buffer size
+    static constexpr uint32_t UNIFORM_PAGE_SIZE = 32768;
+    /// @brief Bytes written to the current SDL uniform buffers
+    /// (vertex, fragment)
+    uint32_t uniformOffsets[2] {};
+
+    /// @brief Push uniform data working around SDL bug (3.2.x, Direct3D 12):
+    /// the first push into a new uniform buffer does not advance its write
+    /// position, so the next push overwrites the data of the previous draw.
+    /// Pushing the same data again fixes it.
+    void pushUniforms(
+        SDL_GPUCommandBuffer* cmd,
+        bool fragment,
+        const void* data,
+        uint32_t size
+    ) {
+        auto push = fragment ? SDL_PushGPUFragmentUniformData
+                             : SDL_PushGPUVertexUniformData;
+        push(cmd, 0, data, size);
+        if (shaderTarget != ShaderTarget::DXBC) {
+            return;
+        }
+        const uint32_t block = align_up(size, 256);
+        auto& offset = uniformOffsets[fragment];
+        if (offset + block >= UNIFORM_PAGE_SIZE) {
+            push(cmd, 0, data, size);
+            offset = 0;
+        }
+        offset += block;
+    }
+
+    /// @brief Account fragment uniforms pushed by SDL blits (one block each)
+    void reserveBlitUniforms(SDL_GPUCommandBuffer* cmd, uint32_t blits) {
+        if (shaderTarget != ShaderTarget::DXBC) {
+            return;
+        }
+        const uint32_t size = blits * 256;
+        if (uniformOffsets[1] + size >= UNIFORM_PAGE_SIZE) {
+            // switch to a new buffer before the blits
+            const std::vector<uint8_t> padding(
+                UNIFORM_PAGE_SIZE - uniformOffsets[1]
+            );
+            pushUniforms(cmd, true, padding.data(), padding.size());
+            uniformOffsets[1] = 0;
+        }
+        uniformOffsets[1] += size;
+    }
+
     SDL_GPUCommandBuffer* commandBuffer() {
         if (commands == nullptr) {
+            uniformOffsets[0] = uniformOffsets[1] = 0;
             commands = SDL_AcquireGPUCommandBuffer(device);
             if (commands == nullptr) {
                 throw std::runtime_error(
@@ -649,17 +705,17 @@ class GPUDevice : public Device {
                 );
             }
             if (draw.vertexUniforms >= 0) {
-                SDL_PushGPUVertexUniformData(
+                pushUniforms(
                     cmd,
-                    0,
+                    false,
                     pass.uniforms.data() + draw.vertexUniforms,
                     draw.vertexUniformsSize
                 );
             }
             if (draw.fragmentUniforms >= 0) {
-                SDL_PushGPUFragmentUniformData(
+                pushUniforms(
                     cmd,
-                    0,
+                    true,
                     pass.uniforms.data() + draw.fragmentUniforms,
                     draw.fragmentUniformsSize
                 );
@@ -717,6 +773,9 @@ class GPUDevice : public Device {
         info.width = std::max(desc.width, 1U);
         info.height = std::max(desc.height, 1U);
         info.layer_count_or_depth = cubemap ? 6 : 1;
+        // same as GL_TEXTURE_MAX_LEVEL 1; a 1x1 texture has no second level
+        res.levels =
+            desc.mipmaps && std::max(info.width, info.height) > 1 ? 2 : 1;
         info.num_levels = res.levels;
         info.sample_count = SDL_GPU_SAMPLECOUNT_1;
         res.texture = SDL_CreateGPUTexture(device, &info);
@@ -876,7 +935,7 @@ class GPUDevice : public Device {
             res.capacity =
                 streaming ? std::max({size, res.capacity * 2, 16384U}) : size;
             SDL_GPUBufferCreateInfo info {};
-            info.usage = SDL_GPU_BUFFERUSAGE_VERTEX | SDL_GPU_BUFFERUSAGE_INDEX;
+            info.usage = res.usage;
             info.size = res.capacity;
             res.buffer = SDL_CreateGPUBuffer(device, &info);
             if (res.buffer == nullptr) {
@@ -1282,6 +1341,7 @@ public:
         }
         for (auto& [_, mesh] : meshes) {
             SDL_ReleaseGPUBuffer(device, mesh.buffer.buffer);
+            SDL_ReleaseGPUBuffer(device, mesh.indexBuffer.buffer);
         }
         for (auto& [_, buffer] : instanceBuffers) {
             SDL_ReleaseGPUBuffer(device, buffer.buffer.buffer);
@@ -1377,7 +1437,6 @@ public:
         TextureRes res {};
         res.desc = desc;
         res.format = toSdl(desc.format);
-        res.levels = desc.mipmaps ? 2 : 1;
         allocateTexture(res);
         const uint id = nextId++;
         auto& stored = textures[id] = res;
@@ -1442,8 +1501,14 @@ public:
         }
         beforeWrite(res.passUse);
         SDL_GPUTexture* sdlTexture = res.texture;
+        const uint32_t blits = (res.levels - 1) *
+                               (res.desc.type == TextureType::CUBEMAP ? 6 : 1);
         pending.push_back(PendingOp {
-            false, [sdlTexture](SDL_GPUCommandBuffer* cmd, SDL_GPUCopyPass*) {
+            false,
+            [this, sdlTexture, blits](
+                SDL_GPUCommandBuffer* cmd, SDL_GPUCopyPass*
+            ) {
+                reserveBlitUniforms(cmd, blits);
                 SDL_GenerateMipmapsForGPUTexture(cmd, sdlTexture);
             }});
     }
@@ -1685,8 +1750,11 @@ public:
         if (found == meshes.end()) {
             return;
         }
-        if (auto buffer = found->second.buffer.buffer) {
-            bury([this, buffer]() { SDL_ReleaseGPUBuffer(device, buffer); });
+        for (auto buffer :
+             {found->second.buffer.buffer, found->second.indexBuffer.buffer}) {
+            if (buffer) {
+                bury([this, buffer]() { SDL_ReleaseGPUBuffer(device, buffer); });
+            }
         }
         meshes.erase(found);
     }
@@ -1699,23 +1767,31 @@ public:
         bool streaming
     ) override {
         auto& res = meshes.at(mesh);
-        const uint32_t verticesSize = align_up(size, BUFFER_ALIGNMENT);
-        uint32_t total = verticesSize;
+        res.indices.clear();
+        res.hasVertices = size != 0;
+        if (size == 0) {
+            return;
+        }
+        res.vertexOffset =
+            writeBuffer(res.buffer, size, streaming, [&](uint8_t* dst) {
+                std::memcpy(dst, vertices, size);
+            });
+
+        uint32_t indicesSize = 0;
         for (const auto& buffer : indices) {
-            total += align_up(
+            indicesSize += align_up(
                 buffer.indicesCount * sizeof(uint32_t), BUFFER_ALIGNMENT
             );
         }
-        res.indices.clear();
-        if (total == 0) {
+        if (indicesSize == 0) {
+            for (size_t i = 0; i < indices.size(); i++) {
+                res.indices.emplace_back(0, 0);
+            }
             return;
         }
-        const uint32_t offset =
-            writeBuffer(res.buffer, total, streaming, [&](uint8_t* dst) {
-                if (size) {
-                    std::memcpy(dst, vertices, size);
-                }
-                uint32_t position = verticesSize;
+        const uint32_t offset = writeBuffer(
+            res.indexBuffer, indicesSize, streaming, [&](uint8_t* dst) {
+                uint32_t position = 0;
                 for (const auto& buffer : indices) {
                     const uint32_t bytes =
                         buffer.indicesCount * sizeof(uint32_t);
@@ -1724,9 +1800,9 @@ public:
                     }
                     position += align_up(bytes, BUFFER_ALIGNMENT);
                 }
-            });
-        res.vertexOffset = offset;
-        uint32_t position = offset + verticesSize;
+            }
+        );
+        uint32_t position = offset;
         for (const auto& buffer : indices) {
             const uint32_t bytes = buffer.indicesCount * sizeof(uint32_t);
             res.indices.emplace_back(position, buffer.indicesCount);
@@ -1736,7 +1812,7 @@ public:
 
     void draw(uint mesh, DrawPrimitive primitive, size_t vertexCount) override {
         auto& res = meshes.at(mesh);
-        if (res.buffer.buffer == nullptr) {
+        if (!res.hasVertices) {
             return;
         }
         res.buffer.passUse = passSerial;
@@ -1752,15 +1828,17 @@ public:
         uint mesh, DrawPrimitive primitive, size_t indexBuffer
     ) override {
         auto& res = meshes.at(mesh);
-        if (res.buffer.buffer == nullptr || indexBuffer >= res.indices.size()) {
+        if (!res.hasVertices || indexBuffer >= res.indices.size() ||
+            res.indices[indexBuffer].second == 0) {
             return;
         }
         res.buffer.passUse = passSerial;
+        res.indexBuffer.passUse = passSerial;
         DrawCmd draw {};
         draw.buffers[0] = {res.buffer.buffer, res.vertexOffset};
         draw.buffersCount = 1;
         draw.indexed = true;
-        draw.index = {res.buffer.buffer, res.indices[indexBuffer].first};
+        draw.index = {res.indexBuffer.buffer, res.indices[indexBuffer].first};
         draw.count = res.indices[indexBuffer].second;
         draw.instances = 1;
         recordDraw(res, primitive, draw, nullptr);
@@ -1771,7 +1849,7 @@ public:
     ) override {
         auto& res = meshes.at(mesh);
         auto& instanceRes = instanceBuffers.at(instances.buffer);
-        if (res.buffer.buffer == nullptr ||
+        if (!res.hasVertices ||
             instanceRes.buffer.buffer == nullptr || instances.count == 0) {
             return;
         }
@@ -1986,6 +2064,20 @@ std::unique_ptr<Device> gfx::sdlgpu::create_device(
     SDL_Window* window, const std::string& driver
 ) {
     const bool debug = SDL_getenv("VC_GPU_DEBUG") != nullptr;
+    if (debug) {
+        // validation messages are reported through SDL log
+        SDL_SetLogPriority(SDL_LOG_CATEGORY_GPU, SDL_LOG_PRIORITY_VERBOSE);
+        SDL_SetLogOutputFunction(
+            [](void*, int, SDL_LogPriority priority, const char* message) {
+                if (priority >= SDL_LOG_PRIORITY_WARN) {
+                    logger.warning() << message;
+                } else {
+                    logger.info() << message;
+                }
+            },
+            nullptr
+        );
+    }
     auto device = SDL_CreateGPUDevice(
         SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXBC,
         debug,
