@@ -378,11 +378,11 @@ void BlocksRenderer::blockCustomModel(
                             );
                         }
                     } else {
-                        aoColor = pickLight(glm::floor(p + 0.5f) + 0.5f);
+                        aoColor = pickLight(icoord);
                         if (!block.lightPassing) {
                             aoColor = glm::max(
                                 aoColor,
-                                pickLight(glm::floor(p + n + 0.5f) + 0.5f)
+                                pickLight(icoord + glm::ivec3(n))
                             );
                         }
                     }
