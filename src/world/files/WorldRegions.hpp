@@ -7,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <vector>
 
 #include "coders/compression.hpp"
 #include "io/io.hpp"
@@ -209,8 +210,9 @@ public:
     /// @brief Get compressed chunk data (see compressed_chunks)
     /// @param x chunk.x
     /// @param z chunk.z
-    /// @return compressed chunk data bytes
-    std::vector<ubyte> getCompressedChunk(int x, int z);
+    /// @param output destination buffer
+    /// @return true if chunk data was found
+    bool getCompressedChunk(int x, int z, std::vector<ubyte>& output);
 
     /// @brief Get chunk voxels data
     /// @param x chunk.x

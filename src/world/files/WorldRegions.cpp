@@ -216,13 +216,16 @@ void WorldRegions::put(Chunk* chunk, std::vector<ubyte> entitiesData) {
     }
 }
 
-std::vector<ubyte> WorldRegions::getCompressedChunk(int x, int z) {
+bool WorldRegions::getCompressedChunk(
+    int x, int z, std::vector<ubyte>& output
+) {
     uint32_t voxelSize;
     uint32_t voxelSrcSize;
     auto& voxels = layers[REGION_LAYER_VOXELS];
     const auto* voxelData = voxels.getData(x, z, voxelSize, voxelSrcSize);
     if (voxelData == nullptr) {
-        return {};
+        output.clear();
+        return false;
     }
     assert(voxelSrcSize == CHUNK_DATA_LEN);
     assert(voxels.compression == compression::Method::EXTRLE16);
@@ -234,9 +237,10 @@ std::vector<ubyte> WorldRegions::getCompressedChunk(int x, int z) {
         metadata.getData(x, z, metadataSize, metadataSrcSize);
     assert(metadata.compression == compression::Method::NONE);
 
-    return compressed_chunks::encodeExtrle16(
-        voxelData, voxelSize, metadataData, metadataSize
+    compressed_chunks::encodeExtrle16(
+        voxelData, voxelSize, metadataData, metadataSize, output
     );
+    return true;
 }
 
 bool WorldRegions::getVoxels(int x, int z, ubyte* dst) {

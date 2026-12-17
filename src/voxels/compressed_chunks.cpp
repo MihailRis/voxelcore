@@ -1,7 +1,10 @@
 #include "compressed_chunks.hpp"
 
+#include <cstring>
+
 #include "coders/rle.hpp"
 #include "coders/gzip.hpp"
+#include "util/data_io.hpp"
 
 #include "world/files/WorldFiles.hpp"
 #include "content/Content.hpp"
@@ -10,11 +13,12 @@ inline constexpr int HAS_VOXELS = 0x1;
 inline constexpr int HAS_METADATA = 0x2;
 inline constexpr int VOXELS_EXTRLE16 = 0x4;
 
-std::vector<ubyte> compressed_chunks::encodeExtrle16(
+void compressed_chunks::encodeExtrle16(
     const ubyte* rleVoxelData,
     size_t rleVoxelSize,
     const ubyte* metadataData,
-    size_t metadataSize
+    size_t metadataSize,
+    std::vector<ubyte>& output
 ) {
     static constexpr ubyte emptyMetadata[sizeof(uint16_t)] {};
     if (metadataData == nullptr) {
@@ -22,14 +26,25 @@ std::vector<ubyte> compressed_chunks::encodeExtrle16(
         metadataSize = sizeof(emptyMetadata);
     }
 
-    ByteBuilder builder(2 + 8 + rleVoxelSize + metadataSize);
-    builder.put(HAS_VOXELS | HAS_METADATA | VOXELS_EXTRLE16); // flags
-    builder.put(0); // reserved
-    builder.putInt32(rleVoxelSize);
-    builder.put(rleVoxelData, rleVoxelSize);
-    builder.putInt32(metadataSize);
-    builder.put(metadataData, metadataSize);
-    return builder.build();
+    const size_t totalSize = 2 + 8 + rleVoxelSize + metadataSize;
+    output.resize(totalSize);
+
+    size_t offset = 0;
+    output[offset++] = HAS_VOXELS | HAS_METADATA | VOXELS_EXTRLE16; // flags
+    output[offset++] = 0; // reserved
+
+    // ugly
+    auto writeInt32 = [&output, &offset](size_t value) {
+        const int32_t littleEndian = dataio::h2le(static_cast<int32_t>(value));
+        std::memcpy(output.data() + offset, &littleEndian, sizeof(littleEndian));
+        offset += sizeof(littleEndian);
+    };
+
+    writeInt32(rleVoxelSize);
+    std::memcpy(output.data() + offset, rleVoxelData, rleVoxelSize);
+    offset += rleVoxelSize;
+    writeInt32(metadataSize);
+    std::memcpy(output.data() + offset, metadataData, metadataSize);
 }
 
 std::vector<ubyte> compressed_chunks::encode(
@@ -99,9 +114,9 @@ void compressed_chunks::decode(
         static util::Buffer<ubyte> voxelData (CHUNK_DATA_LEN);
         read_voxel_data(reader, voxelData, flags & VOXELS_EXTRLE16);
         // TODO: move somewhere in Chunk
-        auto src = reinterpret_cast<const uint16_t*>(voxelData.data());
+        auto src16 = reinterpret_cast<const uint16_t*>(voxelData.data());
         for (size_t i = 0; i < CHUNK_VOL; i++) {
-            blockid_t id = dataio::le2h(src[i]);;
+            blockid_t id = dataio::le2h(src16[i]);;
             if (indices.blocks.get(id) == nullptr) {
                 throw std::runtime_error(
                     "block data corruption (chunk: " + std::to_string(chunk.x) +

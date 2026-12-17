@@ -148,12 +148,13 @@ static int l_get_chunk_data(lua::State* L) {
     const auto& chunk = level->chunks->getChunk(x, z);
 
     if (chunk == nullptr) {
+        /// world.get_chunk_data is only available in the main Lua state
+        static std::vector<ubyte> chunkData;
         auto& regions = level->getWorld().wfile->getRegions();
-        auto chunkData = regions.getCompressedChunk(x, z);
-        if (chunkData.empty()) {
+        if (!regions.getCompressedChunk(x, z, chunkData)) {
             return 0;
         }
-        return lua::create_bytearray(L, std::move(chunkData));
+        return lua::create_bytearray(L, chunkData.data(), chunkData.size());
     }
     auto chunkData = compressed_chunks::encode(*chunk);
     return lua::create_bytearray(L, std::move(chunkData));
