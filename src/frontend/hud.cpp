@@ -440,16 +440,24 @@ void Hud::openInventory(bool playerInventory) {
             "core:inventory"
         );
         auto inventoryDocument = &assets.require<UiDocument>(layout);
-        inventoryView = std::dynamic_pointer_cast<InventoryView>(inventoryDocument->getRoot());
+        inventoryView = std::dynamic_pointer_cast<InventoryView>(
+            inventoryDocument->getRoot()
+        );
         if (inventoryView == nullptr) {
             throw std::runtime_error(
                 "player inventory UI root element must be 'inventory'"
             );
         }
         inventoryView->bind(inventory, &content);
-        add(HudElement(HudElementMode::INVENTORY, inventoryDocument, inventoryView, false));
+        add(HudElement(
+                HudElementMode::INVENTORY,
+                inventoryDocument,
+                inventoryView,
+                false
+            ),
+            nullptr,
+            true);
     }
-    gui.setActiveFrame(GUI::CORE_MAIN);
 }
 
 std::shared_ptr<Inventory> Hud::openInventory(
@@ -507,7 +515,7 @@ void Hud::openInventory(
     blockUI->bind(blockinv, &content);
     blockPos = block;
     currentblockid = chunks.require(block.x, block.y, block.z).id;
-    add(HudElement(HudElementMode::INVENTORY, doc, blockUI, false));
+    add(HudElement(HudElementMode::INVENTORY, doc, blockUI, false), nullptr, true);
 
     scripting::on_inventory_open(&player, *blockinv);
 }
@@ -541,7 +549,7 @@ void Hud::showOverlay(
 
     openInventory(playerInventory);
 
-    add(HudElement(HudElementMode::INVENTORY, doc, secondUI, false), args);
+    add(HudElement(HudElementMode::INVENTORY, doc, secondUI, false), args, true);
 }
 
 void Hud::openPermanent(UiDocument* doc) {
@@ -603,11 +611,12 @@ void Hud::closeInventory() {
         }
     }
     cleanup();
-    gui.setActiveFrame("");
 }
 
-void Hud::add(const HudElement& element, const dv::value& argsArray) {
-    gui.add(element.getNode());
+void Hud::add(
+    const HudElement& element, const dv::value& argsArray, bool popup
+) {
+    gui.add(element.getNode(), popup);
     auto document = element.getDocument();
     if (document) {
         auto invview = std::dynamic_pointer_cast<InventoryView>(element.getNode());
@@ -772,12 +781,11 @@ void Hud::setPause(bool pause) {
     
     if (!pause && menu.hasOpenPage()) {
         menu.reset();
-        gui.setActiveFrame("");
     }
     if (pause && !menu.hasOpenPage()) {
         menu.setPage("pause");
-        gui.setActiveFrame(GUI::CORE_MAIN);
     }
+    gui.refreshActiveFrame();
 }
 
 Player* Hud::getPlayer() const {

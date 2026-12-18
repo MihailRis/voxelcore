@@ -29,8 +29,6 @@ void MenuScreen::onOpen() {
     engine.getContentControl().resetContent({});
     
     auto& gui = engine.getGUI();
-    gui.setActiveFrame(gui::GUI::CORE_MAIN);
-
     auto menu = gui.getMenu();
     menu->reset();
 }

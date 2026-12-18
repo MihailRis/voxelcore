@@ -24,6 +24,7 @@
 #include "frontend/screens/Screen.hpp"
 #include "graphics/core/DrawContext.hpp"
 #include "graphics/core/Shader.hpp"
+#include "graphics/ui/elements/Frame.hpp"
 #include "graphics/ui/elements/Menu.hpp"
 #include "graphics/ui/GUI.hpp"
 #include "io/io.hpp"
@@ -316,6 +317,7 @@ void Engine::startPauseLoop() {
 }
 
 void Engine::renderFrame() {
+    gui->refreshActiveFrame();
     if (input->isCursorLocked() != (gui->getActiveFrame() == nullptr)) {
         input->toggleCursor();
     }
