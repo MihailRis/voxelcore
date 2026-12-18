@@ -221,7 +221,7 @@ void platform::open_folder(const std::filesystem::path& folder) {
 #ifdef _WIN32
     ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWDEFAULT);
 #else
-    run_opener(std::filesystem::absolute(folder).string());
+    run_opener(std::filesystem::absolute(folder).u8string());
 #endif
 }
 
@@ -470,7 +470,7 @@ static std::unique_ptr<SystemProcess> start_engine_subprocess(
         throw std::runtime_error("failed to create subprocess pipes");
     }
 
-    std::string path = executable.string();
+    std::string path = executable.u8string();
     std::vector<char*> argv;
     argv.reserve(args.size() + 2);
     argv.push_back(path.data());
@@ -692,8 +692,8 @@ std::unique_ptr<SystemProcess> platform::new_engine_instance(
         return start_engine_subprocess(executable, args);
     }
 
-    std::string path = executable.string();
-    std::string output = outputFile.empty() ? "/dev/null" : outputFile.string();
+    std::string path = executable.u8string();
+    std::string output = outputFile.empty() ? "/dev/null" : outputFile.u8string();
     std::vector<char*> argv;
     argv.reserve(args.size() + 2);
     argv.push_back(path.data());
