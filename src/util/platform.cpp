@@ -173,23 +173,23 @@ int platform::get_process_id() {
     return getpid();
 }
 
-bool platform::open_url(const std::string& url) {
-    if (!is_web_url(url)) {
-        logger.error() << "non-http(s) url passed: " << url;
-        return false;
-    }
+static const char* opener_command() {
 #ifdef __APPLE__
-    const char* opener = "open";
+    return "open";
 #else
-    const char* opener = "xdg-open";
+    return "xdg-open";
 #endif
+}
+
+static bool run_opener(const std::string& arg) {
+    const char* opener = opener_command();
     pid_t pid = fork();
     if (pid < 0) {
         logger.error() << "fork failed: " << std::strerror(errno);
         return false;
     }
     if (pid == 0) {
-        execlp(opener, opener, url.c_str(), static_cast<char*>(nullptr));
+        execlp(opener, opener, arg.c_str(), static_cast<char*>(nullptr));
         _exit(127);
     }
     int status = 0;
@@ -203,6 +203,14 @@ bool platform::open_url(const std::string& url) {
     }
     return true;
 }
+
+bool platform::open_url(const std::string& url) {
+    if (!is_web_url(url)) {
+        logger.error() << "non-http(s) url passed: " << url;
+        return false;
+    }
+    return run_opener(url);
+}
 #endif // _WIN32
 
 void platform::open_folder(const std::filesystem::path& folder) {
@@ -210,19 +218,10 @@ void platform::open_folder(const std::filesystem::path& folder) {
         logger.warning() << folder << " is not a directory or does not exist";
         return;
     }
-#ifdef __APPLE__
-    auto cmd = "open " + util::quote(folder.u8string());
-    if (int res = system(cmd.c_str())) {
-        logger.warning() << "'" << cmd << "' returned code " << res;
-    }
-#elif defined(_WIN32)
+#ifdef _WIN32
     ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWDEFAULT);
 #else
-    auto cmd = "xdg-open " + util::quote(folder.u8string());
-    if (int res = system(cmd.c_str())) {
-        logger.warning() << "'" << cmd << "' returned code " << res;
-    }
-
+    run_opener(std::filesystem::absolute(folder).string());
 #endif
 }
 
@@ -693,25 +692,38 @@ std::unique_ptr<SystemProcess> platform::new_engine_instance(
         return start_engine_subprocess(executable, args);
     }
 
-    std::stringstream ss;
-    ss << util::quote(executable.u8string());
-    for (int i = 0; i < args.size(); i++) {
-        ss << " " << util::quote(args[i]);
+    std::string path = executable.string();
+    std::string output = outputFile.empty() ? "/dev/null" : outputFile.string();
+    std::vector<char*> argv;
+    argv.reserve(args.size() + 2);
+    argv.push_back(path.data());
+    for (const auto& arg : args) {
+        argv.push_back(const_cast<char*>(arg.c_str()));
     }
-    if (outputFile.empty()) {
-        ss << " >/dev/null &";
-    } else {
-        ss << " >" << util::quote(outputFile.u8string()) << " &";
-    }
-    
-    auto command = ss.str();
-    logger.info() << command;
-    if (int res = system(command.c_str())) {
+    argv.push_back(nullptr);
+
+    logger.info() << "starting detached engine instance " << path;
+    const pid_t pid = fork();
+    if (pid < 0) {
         throw std::runtime_error(
-            "starting an engine instance failed with code: " +
-            std::to_string(res)
+            "starting an engine instance failed: "s + std::strerror(errno)
         );
     }
+    if (pid == 0) {
+        setsid();
+        if (fork() != 0) {
+            _exit(0);
+        }
+        int fd = open(output.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd < 0 || dup2(fd, STDOUT_FILENO) < 0) {
+            _exit(127);
+        }
+        close(fd);
+        execv(argv[0], argv.data());
+        _exit(127);
+    }
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
 #endif
     return nullptr;
 }
