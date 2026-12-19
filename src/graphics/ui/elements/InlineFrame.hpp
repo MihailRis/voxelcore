@@ -17,6 +17,7 @@ namespace gui {
         void setSize(const glm::vec2& size) override;
 
         const std::string& getSrc() const;
+        std::shared_ptr<UiDocument> getDocument() const;
     private:
         std::string src;
         std::shared_ptr<UiDocument> document;

@@ -10,10 +10,14 @@
 class Hud;
 class WorldRenderer;
 class PostProcessing;
+class UiDocument;
 
 namespace gui {
     class UINode;
-    using PageLoaderFunc = std::function<std::shared_ptr<UINode>(const std::string&)>;
+    using PageLoaderFunc =
+        std::function < std::pair<
+                            std::shared_ptr<UiDocument>,
+                            std::shared_ptr<UINode>>(const std::string&)>;
 }
 
 namespace scripting {

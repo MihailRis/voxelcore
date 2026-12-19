@@ -83,6 +83,7 @@ namespace gui {
         std::shared_ptr<Menu> menu;
         std::queue<runnable> postRunnables;
         std::vector<std::weak_ptr<UINode>> mouseOver;
+        std::vector<std::weak_ptr<gui::UINode>> popups;
         std::unordered_map<std::string, std::shared_ptr<Frame>> frames;
         vec2supplier cursorLocator;
 
@@ -91,6 +92,7 @@ namespace gui {
         float doubleClickDelay = 0.5f;
         bool doubleClicked = false;
         bool debug = false;
+        bool defaultLock = false;
 
         void actMouse(Frame& frame, float delta, const CursorState& cursor);
         void actFocused();
@@ -127,12 +129,14 @@ namespace gui {
 
         /// @brief Add element to the main container
         /// @param node UI element
-        void add(std::shared_ptr<UINode> node);
+        void add(std::shared_ptr<UINode> node, bool popup = false);
 
         void addFrame(std::shared_ptr<Frame> frame);
 
         void setActiveFrame(
-            const std::string& id, vec2supplier cursorLocator = nullptr
+            const std::string& id,
+            vec2supplier cursorLocator = nullptr,
+            bool refresh = true
         );
 
         std::shared_ptr<Frame> getActiveFrame() const;
@@ -185,5 +189,10 @@ namespace gui {
         Window& getWindow();
         devtools::Editor& getEditor();
         Engine& getEngine();
+
+        bool hasPopups() const;
+
+        void refreshActiveFrame();
+        void setDefaultLock(bool defaultLock);
     };
 }

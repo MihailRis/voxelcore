@@ -132,13 +132,18 @@ gui::PageLoaderFunc scripting::create_page_loader() {
     auto L = lua::get_main_state();
     if (lua::getglobal(L, "__vc_page_loader")) {
         auto func = lua::create_lambda(L);
-        return [func](const std::string& name) -> std::shared_ptr<gui::UINode> {
-            auto doc = func({name});
-            if (doc == nullptr || !doc.isString()) {
-                return nullptr;
+        return [func](const std::string& name)
+                   -> std::pair<
+                       std::shared_ptr<UiDocument>,
+                       std::shared_ptr<gui::UINode>> {
+            auto docNameDv = func({name});
+            if (docNameDv == nullptr || !docNameDv.isString()) {
+                return {nullptr, nullptr};
             }
-            auto docname = doc.asString();
-            return Engine::getInstance().getAssets()->require<UiDocument>(docname).getRoot();
+            auto docname = docNameDv.asString();
+            auto document =
+                Engine::getInstance().getAssets()->getShared<UiDocument>(docname);
+            return {document, document ? document->getRoot() : nullptr};
         };
     }
     return nullptr;
