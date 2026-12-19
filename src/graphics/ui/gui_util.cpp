@@ -91,7 +91,7 @@ void guiutil::alert(
         on_hidden_final();
         return true;
     }));
-    menu.addPage("<alert>", panel, true);
+    menu.addPage("<alert>", panel, nullptr, true);
     menu.setPage("<alert>");
     gui.refreshActiveFrame();
 }
@@ -168,7 +168,7 @@ void guiutil::confirm(
     }));
 
     panel->refresh();
-    menu->addPage("<confirm>", container, true);
+    menu->addPage("<confirm>", container, nullptr, true);
     menu->setPage("<confirm>");
     gui.refreshActiveFrame();
 }
@@ -222,7 +222,7 @@ void guiutil::confirm_with_memo(
     panel->add(subpanel);
 
     panel->refresh();
-    menu->addPage("<confirm>", panel, true);
+    menu->addPage("<confirm>", panel, nullptr, true);
     menu->setPage("<confirm>");
     gui.refreshActiveFrame();
 }
