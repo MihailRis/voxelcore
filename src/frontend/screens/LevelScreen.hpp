@@ -58,6 +58,7 @@ public:
     void draw(float delta) override;
 
     void onEngineShutdown() override;
+    bool isLockingCursor() override;
 
     const char* getName() const override {
         return "level";
