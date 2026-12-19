@@ -134,14 +134,11 @@ void ChunksRenderer::renderBlocking(const std::shared_ptr<Chunk>& chunk) {
     chunk->flags.modified = false;
 }
 
-void ChunksRenderer::render(
-    const std::shared_ptr<Chunk>& chunk, bool lowPriority
-) {
+void ChunksRenderer::render(const std::shared_ptr<Chunk>& chunk) {
     glm::ivec2 key(chunk->x, chunk->z);
     if (inwork.find(key) != inwork.end() ||
-        ((inwork.size() >= threadPool.getWorkersCount() ||
-          enqueuedInFrame >= MAX_CHUNKS_ENQUEUED_IN_FRAME) &&
-         lowPriority)) {
+        inwork.size() >= threadPool.getWorkersCount() ||
+        enqueuedInFrame >= MAX_CHUNKS_ENQUEUED_IN_FRAME) {
         return;
     }
     chunk->flags.modified = false;
@@ -195,8 +192,6 @@ void ChunksRenderer::update() {
         }
     );
 
-    int loadDistance = settings.chunks.loadDistance.get();
-
     int top = std::min<int>(meshBuildQueue.size(), MAX_CHUNKS_ENQUEUED_IN_FRAME);
     for (int i = 0; i < top; i++) {
         glm::ivec2 offset = meshBuildQueue[i];
@@ -206,16 +201,14 @@ void ChunksRenderer::update() {
         auto& chunk = chunksArray[index];
         assert(chunk != nullptr);
 
-        float distance = glm::distance(
-            glm::vec3 (centerX, 0.0f, centerY),
+        bool important = glm::distance(
+            glm::vec3(centerX, 0.0f, centerY),
             glm::vec3(
                 (chunk->x + 0.5f) * CHUNK_W,
                 0,
                 (chunk->z + 0.5f) * CHUNK_D
             )
-        );
-        bool important = distance < CHUNK_W * 1.5f;
-        bool lowPriority = distance > CHUNK_W * loadDistance * 0.5;
+        ) < CHUNK_W * 1.5f;
 
         if (chunk->flags.dirtyHeights) {
             chunk->updateHeights();
@@ -223,7 +216,7 @@ void ChunksRenderer::update() {
         if (important) {
             renderBlocking(chunk);
         } else {
-            render(chunk, lowPriority);
+            render(chunk);
         }
     }
 }

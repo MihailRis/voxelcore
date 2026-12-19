@@ -23,7 +23,7 @@
 const uint MAX_WORK_PER_FRAME = 128;
 const uint MIN_SURROUNDING = 9;
 const float WORK_UNITS_PER_SPEED_SECOND = 600.0f;
-const float MAX_SECONDS_LIMIT = 0.25f;
+const float MAX_SECONDS_LIMIT = 0.016f;
 const int CREATE_CHUNK_COST = 2;
 const int BUILD_LIGHTS_COST = 4;
 
