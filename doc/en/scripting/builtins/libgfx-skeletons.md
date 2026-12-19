@@ -26,6 +26,10 @@ skeleton:get_matrix(index: int) -> mat4
 -- Sets the transformation matrix of the bone with the specified index
 skeleton:set_matrix(index: int, matrix: mat4)
 
+-- Returns the offset of the bone with the specified index relative to its parent
+-- (as defined in the skeleton config)
+skeleton:get_bone_offset(index: int) -> vec3
+
 -- Returns the texture by key (dynamically assigned textures - '$name')
 skeleton:get_texture(key: str) -> str
 
@@ -41,8 +45,14 @@ skeleton:is_visible([optional] index: int) -> bool
 skeleton:set_visible([optional] index: int, status: bool)
 
 -- Returns the color of the entity
-skeleton:get_color() -> vec3
+skeleton:get_color() -> vec4
+
+-- Returns the color of the bone
+skeleton:get_color(index: int) -> vec4
 
 -- Sets the color of the entity
-skeleton:set_color(color: vec3)
+skeleton:set_color(color: vec4)
+
+-- Sets the color of the bone
+skeleton:set_color(color: vec4, bone: int)
 ```

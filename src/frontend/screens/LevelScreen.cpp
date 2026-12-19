@@ -85,9 +85,29 @@ LevelScreen::LevelScreen(
     };
     keepAlive(settings.graphics.backlight.observe(resetChunks));
     keepAlive(settings.graphics.softLighting.observe(resetChunks));
-    keepAlive(settings.graphics.denseRender.observe([=](bool flag) {
-        resetChunks(flag);
+    keepAlive(settings.graphics.denseRender.observe([=](bool) {
+        resetChunks(false);
         frontend->getContentGfxCache().refresh();
+    }));
+    auto graphics = &settings.graphics;
+    auto shadowsMeshing = std::make_shared<bool>(
+        graphics->shadowsQuality.get() > 0 && graphics->advancedRender.get()
+    );
+    auto updateShadowsMeshing = [=]() {
+        bool enabled =
+            graphics->shadowsQuality.get() > 0 && graphics->advancedRender.get();
+        if (enabled == *shadowsMeshing) {
+            return;
+        }
+        *shadowsMeshing = enabled;
+        resetChunks(false);
+        frontend->getContentGfxCache().refresh();
+    };
+    keepAlive(settings.graphics.shadowsQuality.observe([=](int) {
+        updateShadowsMeshing();
+    }));
+    keepAlive(settings.graphics.advancedRender.observe([=](bool) {
+        updateShadowsMeshing();
     }));
     keepAlive(settings.camera.fov.observe([=](double value) {
         player->fpCamera->setFov(glm::radians(value));
@@ -270,12 +290,11 @@ void LevelScreen::draw(float delta) {
     const DrawContext ctx(nullptr, engine.getWindow(), batch.get());
 
     if (!hud->isPause()) {
+        renderer->updateEntitiesCulling(camera);
         scripting::on_entities_render(engine.getTime().getDelta());
-    }
-    renderer->renderFrame(ctx, camera, hudVisible, *postProcessing);
-    if (!hud->isPause()) {
         scripting::on_frontend_render();
     }
+    renderer->renderFrame(ctx, camera, hudVisible, *postProcessing);
 
     if (hudVisible) {
         hud->draw(ctx);

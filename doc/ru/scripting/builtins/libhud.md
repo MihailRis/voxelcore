@@ -20,7 +20,7 @@ hud.open(
     [опционально] invid: int
 ) -> int
 
--- Возвращает true если указаный макет UI открыт.
+-- Возвращает true если указанный макет UI открыт.
 hud.is_open(
     layoutid: string
 ) -> boolean
@@ -83,6 +83,12 @@ hud.is_player_inventory_open() -> boolean
 
 -- Устанавливает разрешение на паузу. При значении false меню паузы не приостанавливает игру.
 hud.set_allow_pause(flag: boolean)
+
+-- Возвращает true, если хотбар не скрыт через hud.set_hotbar_visible.
+hud.is_hotbar_visible() -> boolean
+
+-- Показывает или скрывает хотбар. Выбор слота колесом мыши и цифровыми клавишами продолжает работать.
+hud.set_hotbar_visible(flag: boolean)
 
 -- Функция, управляющая именованным скелетом 'hand' (см. gfx.skeletons)
 hud.hand_controller: function()

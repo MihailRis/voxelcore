@@ -133,7 +133,11 @@ gui::PageLoaderFunc scripting::create_page_loader() {
     if (lua::getglobal(L, "__vc_page_loader")) {
         auto func = lua::create_lambda(L);
         return [func](const std::string& name) -> std::shared_ptr<gui::UINode> {
-            auto docname = func({name}).asString();
+            auto doc = func({name});
+            if (doc == nullptr || !doc.isString()) {
+                return nullptr;
+            }
+            auto docname = doc.asString();
             return Engine::getInstance().getAssets()->require<UiDocument>(docname).getRoot();
         };
     }

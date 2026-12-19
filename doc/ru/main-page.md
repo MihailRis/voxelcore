@@ -1,5 +1,7 @@
 # Документация
 
+Документация VoxelCore 0.33.
+
 ## Разделы
 
 - [XML разметка интерфейса](xml-ui-layouts.md)
@@ -10,6 +12,7 @@
 - [Контент‐паки](content-packs.md)
 - [Модели блоков](block-models.md)
 - [Предзагрузка ассетов](assets-preload.md)
+- [Проекты](projects.md)
 - [Рекомендации по использованию движка](engine-use-recommendations.md)
 - [Ресурсы (resources.json)](resources.md)
 - [Риггинг](rigging.md)

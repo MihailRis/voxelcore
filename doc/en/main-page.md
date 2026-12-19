@@ -1,5 +1,7 @@
 # Documentation
 
+VoxelCore 0.33 documentation.
+
 ## Sections
 
 - [Assets preloading](assets-preload.md)
@@ -12,11 +14,12 @@
 - [Entity properties](entity-properties.md)
 - [Item properties](item-properties.md)
 - [Particles](particles.md)
+- [Projects](projects.md)
 - [Resources (resources.json)](resources.md)
 - [Rigging](rigging.md)
 - [Scripting](scripting.md)
 - [Text styles](text-styles.md)
-- [VCM models format](vcm.md)
 - [VCM animation format](vca.md)
+- [VCM models format](vcm.md)
 - [World generator engine](world-generator.md)
 - [XML UI building](xml-ui-layouts.md)

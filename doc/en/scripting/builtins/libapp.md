@@ -7,7 +7,7 @@ The script/test name without the path and extension is available as `app.script`
 local filename = "script:"..app.script..".lua"
 ```
 
-Since the control script may not belong to any of the packs, it does not belongs to its own package and has its own global namespace in which all global functions and tables are available, as well as the `app` library.
+Since the control script may not belong to any of the packs, it does not belong to any package and has its own global namespace in which all global functions and tables are available, as well as the `app` library.
 
 
 ## Common functions
@@ -67,7 +67,7 @@ app.reconfig_packs(
     remove_packs: table
 )
 
--- To remove all packs from the configuration,you can use `pack.get_installed()`:
+-- To remove all packs from the configuration, you can use `pack.get_installed()`:
 app.reconfig_packs({}, pack.get_installed())
 -- In this case, `base` will also be removed from the configuration.
 
@@ -119,7 +119,8 @@ app.close_world(
 
 ```lua
 -- Returns the major and minor versions of the engine.
-app.get_version() -> int, int
+-- If a patch number is available, it also returns it.
+app.get_version() -> int, int, int | nil
 
 -- Returns the value of a setting.
 -- Throws an exception if the setting does not exist.
@@ -183,4 +184,10 @@ app.is_instance_alive(handle: int) -> boolean
 -- Stops the engine sub-instance.
 -- Returns true if the instance was alive at the time of the call.
 app.terminate_instance(handle: int) -> boolean
+
+-- Returns the input stream of the engine sub-instance.
+app.get_stdin_stream(handle: int) -> stream
+
+-- Returns the output stream of the engine sub-instance.
+app.get_stdout_stream(handle: int) -> stream
 ```

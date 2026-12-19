@@ -1,11 +1,12 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 #include <memory>
 #include <filesystem>
 
-#include "interfaces/Process.hpp"
+#include "interfaces/SystemProcess.hpp"
 
 namespace platform {
     void configure_encoding();
@@ -21,12 +22,14 @@ namespace platform {
     /// @brief Get current process running executable path  
     std::filesystem::path get_executable_path();
     /// @brief Run a separate engine instance with specified arguments
-    std::unique_ptr<Process> new_engine_instance(
+    std::unique_ptr<SystemProcess> new_engine_instance(
         const std::vector<std::string>& args,
         std::filesystem::path outputFile,
         bool subProcess
     );
-    /// @brief Open URL in web browser 
+    /// @brief Check that url is an absolute http:// or https:// link
+    bool is_web_url(std::string_view url);
+    /// @brief Open http(s) URL in web browser, other urls are rejected
     bool open_url(const std::string& url);
     /// @brief Check if stdin has input
     bool stdin_has_data();

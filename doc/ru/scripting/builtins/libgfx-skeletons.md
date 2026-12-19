@@ -27,13 +27,17 @@ skeleton:get_matrix(index: int) -> mat4
 -- Устанавливает матрицу трансформации кости с указанным индексом
 skeleton:set_matrix(index: int, matrix: mat4)
 
+-- Возвращает смещение кости с указанным индексом относительно родительской
+-- (как задано в конфиге скелета)
+skeleton:get_bone_offset(index: int) -> vec3
+
 -- Возвращает текстуру по ключу (динамически назначаемые текстуры - '$имя')
 skeleton:get_texture(key: string) -> string
 
 -- Назначает текстуру по ключу
 skeleton:set_texture(key: string, value: string)
 
--- Проверяет статус видимости кости по индесу 
+-- Проверяет статус видимости кости по индексу 
 -- или всего скелета, если индекс не указан
 skeleton:is_visible([опционально] index: int) -> boolean
 
@@ -42,8 +46,14 @@ skeleton:is_visible([опционально] index: int) -> boolean
 skeleton:set_visible([опционально] index: int, status: boolean)
 
 -- Возвращает цвет сущности
-skeleton:get_color() -> vec3
+skeleton:get_color() -> vec4
+
+-- Возвращает цвет кости
+skeleton:get_color(index: int) -> vec4
 
 -- Устанавливает цвет сущности
-skeleton:set_color(color: vec3)
+skeleton:set_color(color: vec4)
+
+-- Устанавливает цвет кости
+skeleton:set_color(color: vec4, index: int)
 ```

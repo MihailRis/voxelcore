@@ -32,7 +32,7 @@ entity:require_component(name: str) -> component
 -- Enables/disables the component
 entity:set_enabled(name: str, enable: bool)
 
--- Returns id of player the entity is bound, otherwise -1 is returned.
+-- Returns id of player the entity is bound to, otherwise -1 is returned.
 -- At components initialization -1 is also returned,
 -- since the binding occurs after initialization.
 entity:get_player() -> int or nil
@@ -172,6 +172,9 @@ rig:get_matrix(index: int) -> mat4
 -- Sets the bone transformation matrix at the specified index
 rig:set_matrix(index: int, matrix: mat4)
 
+-- Returns the bone offset relative to its parent (from the skeleton config)
+rig:get_bone_offset(index: int) -> vec3
+
 -- Returns the texture by key (dynamically assigned textures - '$name')
 rig:get_texture(key: str) -> str
 
@@ -185,9 +188,15 @@ rig:index(name: str) -> int
 -- or the skeleton if no index is specified
 rig:is_visible([optional] index: int) -> bool
 
+-- Sets the visibility status of the skeleton
+rig:set_visible(status: bool)
+
 -- Sets the visibility status of a bone by index
--- or the skeleton if no index is specified
-rig:set_visible([optional] index: int, status: bool)
+rig:set_visible(index: int, status: bool)
+
+-- Checks if the entity is out of the camera view in this frame
+-- (updated before on_render)
+rig:is_culled() -> bool
 
 -- Returns the color of the entity
 rig:get_color() -> vec4
@@ -234,7 +243,7 @@ Called before component data is saved. Here you can write the data you want to s
 function on_update(tps: int)
 ```
 
-Called every entities tick (currently 20 times per second).
+Called every entity tick (currently 20 times per second).
 
 ```lua
 function on_physics_update(delta: number)
@@ -283,7 +292,7 @@ Called when an entity is attacked (LMB on the entity). The first argument is the
 function on_used(playerid: int)
 ```
 
-Called when an entity is used (RMB by entity). The player ID is passed as an argument.
+Called when an entity is used (RMB on the entity). The player ID is passed as an argument.
 
 ```lua
 function on_player_set(playerid: int)

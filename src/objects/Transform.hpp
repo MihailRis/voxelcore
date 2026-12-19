@@ -2,6 +2,7 @@
 
 #define GLM_ENABLE_EXPERIMENTAL
 
+#include <string>
 #include <stdexcept>
 #include <glm/vec3.hpp>
 #include <glm/mat4x4.hpp>
@@ -16,8 +17,8 @@ struct Transform {
     glm::mat4 combined;
     bool dirty = true;
 
-    glm::vec3 displayPos;
-    glm::vec3 displaySize;
+    glm::vec3 displayPos {};
+    glm::vec3 displaySize {};
 
     dv::value serialize() const;
     void deserialize(const dv::value& root);

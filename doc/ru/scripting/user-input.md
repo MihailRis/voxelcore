@@ -1,6 +1,6 @@
 # Пользовательский ввод
 
-Обработка нажатий клавиш и кнопок мыши обрабатываются через привязки (bindings), которые назначаются в паке, в файле `config/bindings.toml` в формате:
+Нажатия клавиш и кнопок мыши обрабатываются через привязки (bindings), которые назначаются в паке, в файле `config/bindings.toml` в формате:
 
 ```toml
 packid.binding.name="inputtype:codename"
@@ -20,7 +20,9 @@ packid.binding.name="inputtype:codename"
 - a..z
 - 0..9
 - f1..f25
+- grave-accent, minus, equal, left-bracket, right-bracket, backslash
+- semicolon, apostrophe, comma, period, slash
 
 ## Библиотека input
 
-См. [библиотека *input*](builtins/libinput.md)
+См. [библиотеку *input*](builtins/libinput.md)
