@@ -449,7 +449,11 @@ Assets& Engine::requireAssets() {
     if (isHeadless()) {
         throw std::runtime_error("assets are not available in headless mode");
     }
-    return *assets->getStorage();
+    auto storage = assets->getStorage();
+    if (storage == nullptr) {
+        throw std::runtime_error("assets are not initialized");
+    }
+    return *storage;
 }
 
 AssetsLoader& Engine::acquireBackgroundLoader() {

@@ -15,13 +15,10 @@ AppScriptsControl::AppScriptsControl(const CoreParameters& params)
       ) {
     if (io::exists("project:start.lua")) {
         startScript("project:start.lua");
-        startScriptRunning = true;
-    } else if (io::exists(scriptFile)) {
-        startScript(scriptFile);
-    } else if (io::exists("script:")){
-        logger.warning() << "script does not exists: "
-                         << params.scriptFile.u8string();
+    } else {
+        startScript("core:scripts/default_start.lua");
     }
+    startScriptRunning = true;
 
     if (!params.headless) {
         loadProjectClientScript();
