@@ -9,37 +9,30 @@ Menu::Menu(GUI& gui) : Container(gui, glm::vec2(1)){
 }
 
 bool Menu::has(const std::string& name) {
-    return pages.find(name) != pages.end() ||
-           pageSuppliers.find(name) != pageSuppliers.end();
+    return pages.find(name) != pages.end();
 }
 
 void Menu::addPage(
-    const std::string& name, const std::shared_ptr<UINode>& panel, bool temporal
+    const std::string& name,
+    const std::shared_ptr<UINode>& panel,
+    std::shared_ptr<UiDocument> document,
+    bool temporal
 ) {
-    pages[name] = Page {name, panel, temporal};
+    pages[name] = Page {name, panel, std::move(document), temporal};
 }
 
 void Menu::removePage(const std::string& name) {
     pages.erase(name);
 }
 
-void Menu::addSupplier(const std::string& name, const supplier<std::shared_ptr<UINode>>& pageSupplier) {
-    pageSuppliers[name] = pageSupplier;
-}
-
 Page Menu::fetchPage(const std::string& name) {
     auto found = pages.find(name);
     if (found == pages.end()) {
-        auto supplier = pageSuppliers.find(name);
-        if (supplier == pageSuppliers.end()) {
-            if (pagesLoader) {
-                return {name, pagesLoader(name), false};
-            }
-            return {};
-        } else {
-            return {name, supplier->second(), false};
-            // supplied pages caching is not implemented
+        if (pagesLoader) {
+            auto [doc, page] = pagesLoader(name);
+            return {name, page, doc, false};
         }
+        return {};
     } else {
         return found->second;
     }
@@ -105,6 +98,6 @@ void Menu::reset() {
     clearHistory();
     if (current.panel) {
         Container::remove(current.panel.get());
-        current = Page {"", nullptr};
+        current = Page {"", nullptr, nullptr};
     }
 }

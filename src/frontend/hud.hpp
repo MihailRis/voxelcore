@@ -201,7 +201,11 @@ public:
     /// @param doc element layout
     void openPermanent(UiDocument* doc);
 
-    void add(const HudElement& element, const dv::value& arg=nullptr);
+    void add(
+        const HudElement& element,
+        const dv::value& arg = nullptr,
+        bool popup = false
+    );
     void onRemove(const HudElement& element);
     void remove(const std::shared_ptr<gui::UINode>& node);
 
