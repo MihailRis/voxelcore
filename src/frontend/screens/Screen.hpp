@@ -17,5 +17,6 @@ public:
     virtual void update(float delta) = 0;
     virtual void draw(float delta) = 0;
     virtual void onEngineShutdown() {};
+    virtual bool isLockingCursor() { return false; };
     virtual const char* getName() const = 0;
 };

@@ -473,9 +473,14 @@ bool GUI::hasPopups() const {
 }
 
 void GUI::refreshActiveFrame() {
-    if (activeFrame && activeFrame->getFrameId() != gui::GUI::CORE_MAIN) {
+    if ((activeFrame && activeFrame->getFrameId() != gui::GUI::CORE_MAIN) ||
+        !defaultLock) {
         return;
     }
     bool lockedCursor = menu->hasOpenPage() || hasPopups();
     setActiveFrame(lockedCursor ? gui::GUI::CORE_MAIN : "", nullptr, false);
+}
+
+void GUI::setDefaultLock(bool defaultLock) {
+    this->defaultLock = defaultLock;
 }

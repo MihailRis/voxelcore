@@ -307,3 +307,7 @@ void LevelScreen::onEngineShutdown() {
     controller->processBeforeQuit();
     controller->saveWorld();
 }
+
+bool LevelScreen::isLockingCursor() {
+    return true;
+}

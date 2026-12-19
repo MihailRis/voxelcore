@@ -92,6 +92,7 @@ namespace gui {
         float doubleClickDelay = 0.5f;
         bool doubleClicked = false;
         bool debug = false;
+        bool defaultLock = false;
 
         void actMouse(Frame& frame, float delta, const CursorState& cursor);
         void actFocused();
@@ -192,5 +193,6 @@ namespace gui {
         bool hasPopups() const;
 
         void refreshActiveFrame();
+        void setDefaultLock(bool defaultLock);
     };
 }

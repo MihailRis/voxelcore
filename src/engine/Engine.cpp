@@ -317,6 +317,7 @@ void Engine::startPauseLoop() {
 }
 
 void Engine::renderFrame() {
+    gui->setDefaultLock(screen->isLockingCursor());
     gui->refreshActiveFrame();
     if (input->isCursorLocked() != (gui->getActiveFrame() == nullptr)) {
         input->toggleCursor();
