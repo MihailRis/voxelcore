@@ -18,7 +18,7 @@ SelectBox::SelectBox(
     const glm::vec4& padding
 )
     : Button(gui, selected.text, padding, nullptr, glm::vec2(-1, -1)),
-      options(std::move(options)), mode(mode) {
+      options(std::move(options)), selected(std::move(selected)), mode(mode) {
     listenAction(UIAction::CLICK, [this, contentWidth](GUI& gui) {
         auto panel = std::make_shared<Panel>(
             gui,
