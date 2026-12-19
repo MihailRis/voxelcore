@@ -19,6 +19,7 @@
 #include "graphics/ui/elements/Menu.hpp"
 #include "graphics/ui/gui_util.hpp"
 #include "graphics/ui/GUI.hpp"
+#include "io/util.hpp"
 #include "interfaces/Task.hpp"
 #include "LevelController.hpp"
 #include "objects/Players.hpp"
@@ -248,7 +249,7 @@ static void confirm(
 void EngineController::openWorld(const std::string& name, bool confirmConvert) {
     auto& paths = engine.getPaths();
     auto& debugSettings = engine.getSettings().debug;
-    auto folder = paths.getWorldsFolder() / name;
+    auto folder = paths.getWorldFolderByName(name);
     paths.setCurrentWorldFolder(folder);
 
     auto content = load_world_content(engine, folder);
@@ -296,10 +297,13 @@ void EngineController::createWorld(
     const std::string& seedstr,
     const std::string& environment
 ) {
+    if (!io::is_valid_name(name)) {
+        throw std::runtime_error("invalid world name " + util::quote(name));
+    }
     uint64_t seed = str2seed(seedstr);
 
     EnginePaths& paths = engine.getPaths();
-    auto folder = paths.getWorldsFolder() / name;
+    auto folder = paths.getWorldFolderByName(name);
 
     call(engine, [this, &paths, folder]() {
         paths.setCurrentWorldFolder(folder);

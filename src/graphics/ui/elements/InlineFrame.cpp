@@ -65,3 +65,7 @@ void InlineFrame::setSize(const glm::vec2& size) {
 const std::string& InlineFrame::getSrc() const {
     return src;
 }
+
+std::shared_ptr<UiDocument> InlineFrame::getDocument() const {
+    return document;
+}

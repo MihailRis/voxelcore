@@ -55,7 +55,6 @@ LevelScreen::LevelScreen(
     auto& assets = *engine.getAssets();
     auto menu = engine.getGUI().getMenu();
     menu->reset();
-    gui.setActiveFrame("");
 
     auto player = level->players->get(localPlayer);
     assert(player != nullptr);
@@ -305,4 +304,8 @@ void LevelScreen::onEngineShutdown() {
     }
     controller->processBeforeQuit();
     controller->saveWorld();
+}
+
+bool LevelScreen::isLockingCursor() {
+    return true;
 }
