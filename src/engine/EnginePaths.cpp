@@ -4,6 +4,7 @@
 #include "io/devices/StdfsDevice.hpp"
 #include "io/devices/MemoryDevice.hpp"
 #include "io/devices/ZipFileDevice.hpp"
+#include "io/util.hpp"
 #include "maths/util.hpp"
 #include "typedefs.hpp"
 #include "devtools/Project.hpp"
@@ -113,6 +114,9 @@ io::path EnginePaths::getWorldsFolder() const {
 }
 
 io::path EnginePaths::getWorldFolderByName(const std::string& name) {
+    if (!io::is_single_component(name)) {
+        throw std::runtime_error("invalid world name " + util::quote(name));
+    }
     return getWorldsFolder() / name;
 }
 

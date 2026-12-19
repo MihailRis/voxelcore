@@ -12,6 +12,7 @@
 #include "world/files/WorldFiles.hpp"
 #include "engine/EnginePaths.hpp"
 #include "io/io.hpp"
+#include "io/util.hpp"
 #include "lighting/Lighting.hpp"
 #include "voxels/Chunk.hpp"
 #include "voxels/Chunks.hpp"
@@ -121,6 +122,9 @@ static int l_set_logic(lua::State* L) {
 
 static int l_exists(lua::State* L) {
     auto name = lua::require_string(L, 1);
+    if (!io::is_single_component(name)) {
+        return lua::pushboolean(L, false);
+    }
     auto worldsDir = engine->getPaths().getWorldFolderByName(name);
     return lua::pushboolean(L, io::is_directory(worldsDir));
 }

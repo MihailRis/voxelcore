@@ -1,4 +1,3 @@
-app.tick()
 app.set_setting("ui.language", "en_US")
 
 local main_page = Document.new("core:pages/main")

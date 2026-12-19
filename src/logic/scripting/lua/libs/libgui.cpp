@@ -457,9 +457,9 @@ static const std::string& request_node_id(const DocumentNode& docnode) {
 /// @brief Push UI-document node object to stack
 /// using lua argument at 1 as document name
 /// @param id UI-node id
-static int push_document_node(lua::State* L, const std::string& id) {
+static int push_document_node(lua::State* L, const std::string& id, int docIdx = 1) {
     lua::requireglobal(L, "__vc_get_document_node");
-    lua::pushvalue(L, 1);
+    lua::pushvalue(L, docIdx);
     lua::pushstring(L, id);
     return lua::call(L, 2, 1);
 }
@@ -643,6 +643,20 @@ static int l_gui_getattr(lua::State* L) {
         auto container = dynamic_cast<Container*>(docnode.node.get());
         if (container == nullptr) {
             return 0;
+        }
+        if (auto pagebox = dynamic_cast<Menu*>(docnode.node.get())) {
+            const auto& page = pagebox->getCurrent();
+            if (page.document != nullptr) {
+                lua::pushstring(L, page.document->getId());
+                return push_document_node(L, "root", lua::gettop(L));
+            }
+        } else if (auto iframe = dynamic_cast<InlineFrame*>(docnode.node.get())) {
+            auto document = iframe->getDocument();
+            if (document == nullptr) {
+                return 0;
+            }
+            lua::pushstring(L, document->getId());
+            return push_document_node(L, "root", lua::gettop(L));
         }
         size_t index = lua::tointeger(L, 3) - 1;
         const auto& nodes = container->getNodes();
