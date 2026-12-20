@@ -250,6 +250,7 @@ template<> void ContentUnitLoader<Block>::loadUnit(
 
     // primitive properties
     root.at("obstacle").get(def.obstacle);
+    root.at("density").get(def.density);
     root.at("replaceable").get(def.replaceable);
     root.at("light-passing").get(def.lightPassing);
     root.at("sky-light-passing").get(def.skyLightPassing);

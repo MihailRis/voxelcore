@@ -240,6 +240,9 @@ public:
     /// @brief Is the block a physical obstacle
     bool obstacle = true;
 
+    /// @brief Physical density (non-obstacle blocks)
+    float density = 0.0f;
+
     /// @brief Can the block be selected
     bool selectable = true;
 

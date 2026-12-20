@@ -189,11 +189,12 @@ void Decorator::updateRandom(
 
     const auto& def = indices.blocks.require(vox->id);
     auto dst2 = util::distance2(pos, areaCenter);
-    if (!def.obstacle || dst2 >= 256 || weather.fall.noise.empty()) {
+    if ((!def.obstacle && def.density) <= 0.0f || dst2 >= 256 || weather.fall.noise.empty()) {
         return;
     }
     for (int y = pos.y + 1; y < chunk->top; y++) {
-        if (indices.blocks.require(chunks.get(pos.x, y, pos.z)->id).obstacle) {
+        const auto& sdef = indices.blocks.require(chunks.get(pos.x, y, pos.z)->id);
+        if (sdef.obstacle || sdef.density > 0.0f) {
             return;
         }
     }
