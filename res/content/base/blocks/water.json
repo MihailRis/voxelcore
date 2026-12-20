@@ -8,5 +8,15 @@
     "selectable": false,
     "replaceable": true,
     "translucent": true,
+    "model": "liquid",
+    "state-based": {
+        "offset": 4,
+        "bits": 1,
+        "variants": [
+            {
+                "texture": "flow_water"
+            }
+        ]
+    },
     "tags": ["core:liquid"]
 }
