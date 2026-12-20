@@ -141,11 +141,31 @@ private:
     );
     void blockCustomModel(
         const glm::ivec3& icoord,
-        const Block& block, 
+        const Block& block,
         blockstate states,
         bool lights,
         bool ao
     );
+    void blockLiquid(
+        const glm::ivec3& coord,
+        const UVRegion(&faces)[6],
+        const Block& block,
+        blockstate states,
+        bool lights,
+        bool ao
+    );
+    void liquidFace(
+        const glm::ivec3& coord,
+        const glm::ivec3& X,
+        const glm::ivec3& Y,
+        const glm::ivec3& Z,
+        const float (&heights)[4],
+        const UVRegion& region,
+        bool lights,
+        bool ao
+    );
+    const voxel* pickLocal(const glm::ivec3& pos) const;
+    bool isSameLiquid(const glm::ivec3& pos, const Block& def) const;
 
     // Does block allow to see other blocks sides (is it transparent)
     bool isOpen(const glm::ivec3& pos, const Block& def, const Variant& variant) const {

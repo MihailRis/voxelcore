@@ -401,6 +401,167 @@ void BlocksRenderer::blockCustomModel(
     }
 }
 
+static constexpr uint8_t LIQUID_LEVEL_MASK = 0xF;
+
+static float liquid_level_height(uint8_t userbits) {
+    return (16 - (userbits & LIQUID_LEVEL_MASK)) / 16.0f;
+}
+
+const voxel* BlocksRenderer::pickLocal(const glm::ivec3& pos) const {
+    if (pos.y < 0 || pos.y >= CHUNK_H) {
+        return nullptr;
+    }
+    const auto& vox = voxelsBuffer->pickBlock(
+        chunk->x * CHUNK_W + pos.x, pos.y, chunk->z * CHUNK_D + pos.z
+    );
+    if (vox.id == BLOCK_VOID) {
+        return nullptr;
+    }
+    return &vox;
+}
+
+bool BlocksRenderer::isSameLiquid(const glm::ivec3& pos, const Block& def) const {
+    auto vox = pickLocal(pos);
+    return vox && vox->id == def.rt.id;
+}
+
+void BlocksRenderer::liquidFace(
+    const glm::ivec3& coord,
+    const glm::ivec3& X,
+    const glm::ivec3& Y,
+    const glm::ivec3& Z,
+    const float (&heights)[4],
+    const UVRegion& region,
+    bool lights,
+    bool ao
+) {
+    size_t required = 4;
+    if (vertexCount + required >= capacity ||
+        indexCount + required + required / 2 >= capacity) {
+        overflow = true;
+        return;
+    }
+    glm::vec3 fX(X), fY(Y), fZ(Z);
+    glm::vec3 positions[4] {
+        (-fX - fY + fZ) * 0.5f,
+        ( fX - fY + fZ) * 0.5f,
+        ( fX + fY + fZ) * 0.5f,
+        (-fX + fY + fZ) * 0.5f,
+    };
+    float us[4] {region.u1, region.u2, region.u2, region.u1};
+    float vs[4] {region.v1, region.v1, region.v2, region.v2};
+
+    bool side = Z.y == 0;
+    for (int i = 0; i < 4; i++) {
+        auto& p = positions[i];
+        if (p.y > 0.0f) {
+            float h = heights[(p.z > 0.0f) * 2 + (p.x > 0.0f)];
+            p.y = h - 0.5f;
+            if (side) {
+                vs[i] = region.v1 + (region.v2 - region.v1) * h;
+            }
+        }
+        p += glm::vec3(coord);
+    }
+
+    glm::vec4 colors[4];
+    float emission = 0.0f;
+    if (lights) {
+        float d = glm::dot(fZ, SUN_VECTOR);
+        d = (1.0f - directionalLightFactor) + d * directionalLightFactor;
+        if (ao) {
+            for (int i = 0; i < 4; i++) {
+                auto pos = positions[i] + fZ * 0.5f + (fX + fY) * 0.5f;
+                colors[i] = pickSoftLight(
+                    glm::ivec3(glm::round(pos)), X, Y
+                ) * d;
+            }
+        } else {
+            auto light = glm::max(pickLight(coord), pickLight(coord + Z)) * d;
+            for (int i = 0; i < 4; i++) {
+                colors[i] = light;
+            }
+        }
+    } else {
+        emission = 1.0f;
+        for (int i = 0; i < 4; i++) {
+            colors[i] = glm::vec4(1.0f);
+        }
+    }
+
+    for (int i = 0; i < 4; i++) {
+        vertex(positions[i], us[i], vs[i], colors[i], fZ, emission);
+    }
+    index(0, 1, 2, 0, 2, 3);
+}
+
+void BlocksRenderer::blockLiquid(
+    const glm::ivec3& coord,
+    const UVRegion(&texfaces)[6],
+    const Block& block,
+    blockstate states,
+    bool lights,
+    bool ao
+) {
+    const auto& variant = block.getVariantByBits(states.userbits);
+    const glm::ivec3 X(1, 0, 0);
+    const glm::ivec3 Y(0, 1, 0);
+    const glm::ivec3 Z(0, 0, 1);
+
+    float heights[4];
+    bool allFull = true;
+    for (int cx = 0; cx < 2; cx++) {
+        for (int cz = 0; cz < 2; cz++) {
+            float sum = 0.0f;
+            int count = 0;
+            bool full = false;
+            for (int dx = cx - 1; dx <= cx && !full; dx++) {
+                for (int dz = cz - 1; dz <= cz; dz++) {
+                    glm::ivec3 pos = coord + glm::ivec3(dx, 0, dz);
+                    auto vox = pickLocal(pos);
+                    if (vox == nullptr || vox->id != block.rt.id) {
+                        continue;
+                    }
+                    if (isSameLiquid(pos + Y, block)) {
+                        full = true;
+                        break;
+                    }
+                    sum += liquid_level_height(vox->state.userbits);
+                    count++;
+                }
+            }
+            float h = full ? 1.0f : sum / count;
+            heights[cz * 2 + cx] = h;
+            allFull = allFull && h >= 1.0f;
+        }
+    }
+
+    auto sideVisible = [&](const glm::ivec3& offset) {
+        auto pos = coord + offset;
+        return !isSameLiquid(pos, block) && isOpen(pos, block, variant);
+    };
+
+    if (!isSameLiquid(coord + Y, block) &&
+        (!allFull || isOpen(coord + Y, block, variant))) {
+        liquidFace(coord, X, -Z, Y, heights, texfaces[3], lights, ao);
+    }
+    if (sideVisible(-Y)) {
+        liquidFace(coord, X, Z, -Y, heights, texfaces[2], lights, ao);
+    }
+    if (sideVisible(Z)) {
+        liquidFace(coord, X, Y, Z, heights, texfaces[5], lights, ao);
+    }
+    if (sideVisible(-Z)) {
+        liquidFace(coord, -X, Y, -Z, heights, texfaces[4], lights, ao);
+    }
+    if (sideVisible(X)) {
+        liquidFace(coord, -Z, Y, X, heights, texfaces[1], lights, ao);
+    }
+    if (sideVisible(-X)) {
+        liquidFace(coord, Z, Y, -X, heights, texfaces[0], lights, ao);
+    }
+}
+
 /* Fastest solid shaded blocks render method */
 void BlocksRenderer::blockCube(
     const glm::ivec3& coord,
@@ -556,6 +717,10 @@ void BlocksRenderer::render(
                 );
                 break;
             }
+            case BlockModelType::LIQUID:
+                blockLiquid({x, y, z}, texfaces, def, vox.state, !def.shadeless,
+                            def.ambientOcclusion && enableAO);
+                break;
             default:
                 break;
         }
@@ -630,6 +795,10 @@ SortingMeshData BlocksRenderer::renderTranslucent(
                 );
                 break;
             }
+            case BlockModelType::LIQUID:
+                blockLiquid({x, y, z}, texfaces, def, vox.state, !def.shadeless,
+                            def.ambientOcclusion && enableAO);
+                break;
             default:
                 break;
         }
