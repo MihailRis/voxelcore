@@ -433,11 +433,10 @@ void BlocksRenderer::liquidFace(
     const float (&heights)[4],
     const UVRegion& region,
     bool lights,
-    bool ao
+    bool ao,
+    bool flowUv
 ) {
-    size_t required = 4;
-    if (vertexCount + required >= capacity ||
-        indexCount + required + required / 2 >= capacity) {
+    if (vertexCount + 4 >= capacity || indexCount + 6 >= capacity) {
         overflow = true;
         return;
     }
@@ -448,10 +447,28 @@ void BlocksRenderer::liquidFace(
         ( fX + fY + fZ) * 0.5f,
         (-fX + fY + fZ) * 0.5f,
     };
+    bool side = Z.y == 0;
     float us[4] {region.u1, region.u2, region.u2, region.u1};
     float vs[4] {region.v1, region.v1, region.v2, region.v2};
 
-    bool side = Z.y == 0;
+    if (flowUv && Z.y > 0) {
+        glm::vec2 flow(
+            (heights[1] + heights[3]) - (heights[0] + heights[2]),
+            (heights[2] + heights[3]) - (heights[0] + heights[1])
+        );
+        if (glm::length(flow) > 0.001f) {
+            flow = glm::normalize(flow);
+            glm::vec2 across(-flow.y, flow.x);
+            float scale = 1.0f / (std::abs(flow.x) + std::abs(flow.y));
+            for (int i = 0; i < 4; i++) {
+                glm::vec2 p(positions[i].x, positions[i].z);
+                float a = 0.5f + glm::dot(p, across) * scale;
+                float b = 0.5f + glm::dot(p, flow) * scale;
+                us[i] = region.u1 + (region.u2 - region.u1) * a;
+                vs[i] = region.v1 + (region.v2 - region.v1) * b;
+            }
+        }
+    }
     for (int i = 0; i < 4; i++) {
         auto& p = positions[i];
         if (p.y > 0.0f) {
@@ -507,6 +524,7 @@ void BlocksRenderer::blockLiquid(
     const glm::ivec3 X(1, 0, 0);
     const glm::ivec3 Y(0, 1, 0);
     const glm::ivec3 Z(0, 0, 1);
+    bool flowUv = true;
 
     float heights[4];
     bool allFull = true;
@@ -544,22 +562,22 @@ void BlocksRenderer::blockLiquid(
 
     if (!isSameLiquid(coord + Y, block) &&
         (!allFull || isOpen(coord + Y, block, variant))) {
-        liquidFace(coord, X, -Z, Y, heights, texfaces[3], lights, ao);
+        liquidFace(coord, X, -Z, Y, heights, texfaces[3], lights, ao, flowUv);
     }
     if (sideVisible(-Y)) {
-        liquidFace(coord, X, Z, -Y, heights, texfaces[2], lights, ao);
+        liquidFace(coord, X, Z, -Y, heights, texfaces[2], lights, ao, flowUv);
     }
     if (sideVisible(Z)) {
-        liquidFace(coord, X, Y, Z, heights, texfaces[5], lights, ao);
+        liquidFace(coord, X, Y, Z, heights, texfaces[5], lights, ao, flowUv);
     }
     if (sideVisible(-Z)) {
-        liquidFace(coord, -X, Y, -Z, heights, texfaces[4], lights, ao);
+        liquidFace(coord, -X, Y, -Z, heights, texfaces[4], lights, ao, flowUv);
     }
     if (sideVisible(X)) {
-        liquidFace(coord, -Z, Y, X, heights, texfaces[1], lights, ao);
+        liquidFace(coord, -Z, Y, X, heights, texfaces[1], lights, ao, flowUv);
     }
     if (sideVisible(-X)) {
-        liquidFace(coord, Z, Y, -X, heights, texfaces[0], lights, ao);
+        liquidFace(coord, Z, Y, -X, heights, texfaces[0], lights, ao, flowUv);
     }
 }
 
