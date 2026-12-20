@@ -520,6 +520,7 @@ void BlocksRenderer::blockLiquid(
                     glm::ivec3 pos = coord + glm::ivec3(dx, 0, dz);
                     auto vox = pickLocal(pos);
                     if (vox == nullptr || vox->id != block.rt.id) {
+                        count++;
                         continue;
                     }
                     if (isSameLiquid(pos + Y, block)) {
