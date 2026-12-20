@@ -111,7 +111,9 @@ enum class BlockModelType {
     /// @brief box shape sized as block hitbox
     AABB,
     /// @brief custom model defined in json
-    CUSTOM
+    CUSTOM,
+    /// @brief liquid
+    LIQUID,
 };
 
 struct BlockModel {
@@ -130,6 +132,7 @@ VC_ENUM_METADATA(BlockModelType)
     {"X", BlockModelType::XSPRITE},
     {"aabb", BlockModelType::AABB},
     {"custom", BlockModelType::CUSTOM},
+    {"liquid", BlockModelType::LIQUID},
 VC_ENUM_END
 
 enum class CullingMode : uint8_t {
