@@ -112,6 +112,12 @@ static void load_variant(
     } else if (auto found = root.at("hitbox")) {
         variant.hitboxes = {load_hitbox(*found)};
     }
+
+    if (root.has("particles")) {
+        auto particles = std::make_shared<ParticlesPreset>();
+        particles->deserialize(root["particles"]);
+        variant.particles = std::move(particles);
+    }
 }
 
 template<> void ContentUnitLoader<Block>::loadUnit(
@@ -277,11 +283,6 @@ template<> void ContentUnitLoader<Block>::loadUnit(
         def.dataStruct->deserialize(root["fields"]);
 
         perform_user_block_fields(def.name, *def.dataStruct);
-    }
-
-    if (root.has("particles")) {
-        def.particles = std::make_unique<ParticlesPreset>();
-        def.particles->deserialize(root["particles"]);
     }
 
     if (def.tickInterval == 0) {

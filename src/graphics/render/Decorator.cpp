@@ -56,8 +56,8 @@ Decorator::Decorator(
       renderer(renderer) {
     controller.getBlocksController()->listenBlockInteraction(
     [this](auto player, const auto& pos, const auto& def, BlockInteraction type) {
-        if (type == BlockInteraction::placing && def.particles) {
-            addParticles(def, pos);
+        if (type == BlockInteraction::placing) {
+            placedBlocks.push_back(pos);
         }
     });
     playerNamePreset.deserialize(engine.getResPaths().readCombinedObject(
@@ -73,22 +73,35 @@ Decorator::Decorator(
     }
 }
 
-void Decorator::addParticles(const Block& def, const glm::ivec3& pos) {
+void Decorator::addParticles(
+    const ParticlesPreset& preset, const glm::ivec3& pos
+) {
     const auto& found = blockEmitters.find(pos);
     if (found != blockEmitters.end()) {
         return;
     }
-    auto treg = util::get_texture_region(
-        assets, def.particles->texture, ""
-    );
-    blockEmitters[pos] = renderer.particles->add(std::make_unique<Emitter>(
+    auto treg = util::get_texture_region(assets, preset.texture, "");
+    auto id = renderer.particles->add(std::make_unique<Emitter>(
         level,
         glm::vec3{pos.x + 0.5, pos.y + 0.5, pos.z + 0.5},
-        *def.particles,
+        preset,
         treg.texture,
         treg.region,
         -1
     ));
+    blockEmitters[pos] = BlockEmitter {id, &preset};
+}
+
+void Decorator::updateEmitter(const glm::ivec3& pos) {
+    const auto& chunks = *player.chunks;
+    const auto& indices = *level.content.getIndices();
+    if (auto vox = chunks.get(pos)) {
+        const auto& def = indices.blocks.require(vox->id);
+        const auto& variant = def.getVariantByBits(vox->state.userbits);
+        if (variant.particles) {
+            addParticles(*variant.particles, pos);
+        }
+    }
 }
 
 void Decorator::updateAcoustics(const Camera& camera) {
@@ -239,22 +252,12 @@ void Decorator::update(
     int index = currentIndex;
     currentIndex = (currentIndex + BIG_PRIME) % UPDATE_BLOCKS;
 
-    const auto& chunks = *player.chunks;
-    const auto& indices = *level.content.getIndices();
-
     int lx = index % UPDATE_AREA_DIAMETER;
     int lz = (index / UPDATE_AREA_DIAMETER) % UPDATE_AREA_DIAMETER;
     int ly = (index / UPDATE_AREA_DIAMETER / UPDATE_AREA_DIAMETER);
     
     glm::ivec3 offset {lx, ly, lz};
-    auto pos = areaStart + offset;
-
-    if (auto vox = chunks.get(pos)) {
-        const auto& def = indices.blocks.require(vox->id);
-        if (def.particles) {
-            addParticles(def, pos);
-        }
-    }
+    updateEmitter(areaStart + offset);
 }
 
 void Decorator::updateBlockEmitters(const Camera& camera) {
@@ -262,7 +265,7 @@ void Decorator::updateBlockEmitters(const Camera& camera) {
     const auto& indices = *level.content.getIndices();
     auto iter = blockEmitters.begin();
     while (iter != blockEmitters.end()) {
-        auto emitter = renderer.particles->getEmitter(iter->second);
+        auto emitter = renderer.particles->getEmitter(iter->second.id);
         if (emitter == nullptr) {
             iter = blockEmitters.erase(iter);
             continue;
@@ -271,7 +274,8 @@ void Decorator::updateBlockEmitters(const Camera& camera) {
         bool remove = false;
         if (auto vox = chunks.get(iter->first)) {
             const auto& def = indices.blocks.require(vox->id);
-            if (def.particles == nullptr) {
+            const auto& variant = def.getVariantByBits(vox->state.userbits);
+            if (variant.particles.get() != iter->second.preset) {
                 remove = true;
             }
         } else {
@@ -363,6 +367,10 @@ void Decorator::update(
         }
     }
     updateBlockEmitters(camera);
+    for (const auto& blockPos : placedBlocks) {
+        updateEmitter(blockPos);
+    }
+    placedBlocks.clear();
     updateTextNotes();
     updateAcoustics(camera);
 }

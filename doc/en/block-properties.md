@@ -139,6 +139,7 @@ Properties available for variance:
 - texture-faces
 - hitbox
 - hitboxes
+- particles
 - model-primitives (deprecated)
 
 Variants are managed via `block.set_variant(x, y, z, index)`.
