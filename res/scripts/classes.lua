@@ -142,7 +142,7 @@ network.get_binary = function(url, callback, errorCallback, headers)
         method = "GET",
         headers = headers,
         on_response = callback and (function (response)
-            if response.code / 100 == 2 then
+            if response.status / 100 == 2 then
                 return callback(Bytearray(response.body))
             else
                 return errorCallback(response.status, response.body)
@@ -160,7 +160,7 @@ network.post = function(url, body, callback, errorCallback, headers)
         }, headers),
         body = body,
         on_response = function(response)
-            if response.code / 100 == 2 then
+            if response.status / 100 == 2 then
                 return callback(Bytearray(response.body))
             else
                 return errorCallback(response.status, response.body)
