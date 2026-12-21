@@ -169,9 +169,6 @@ void Block::cloneTo(Block& dst) {
     if (dataStruct) {
         dst.dataStruct = std::make_unique<data::StructLayout>(*dataStruct);
     }
-    if (particles) {
-        dst.particles = std::make_unique<ParticlesPreset>(*particles);
-    }
 }
 
 static std::set<std::string, std::less<>> RESERVED_BLOCK_FIELDS {

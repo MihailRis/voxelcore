@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/glm.hpp>
+#include <memory>
 #include <string>
 #include <vector>
 #include <array>
@@ -188,6 +189,8 @@ struct Variant {
     uint8_t drawGroup = 0;
     /// @brief Set of block physical hitboxes
     std::vector<AABB> hitboxes {AABB()};
+    /// @brief Block particles emitter preset
+    std::shared_ptr<const ParticlesPreset> particles;
 
     struct {
         /// @brief is the block completely opaque for render
@@ -306,8 +309,6 @@ public:
     uint tickInterval = 1;
 
     std::unique_ptr<data::StructLayout> dataStruct;
-
-    std::unique_ptr<ParticlesPreset> particles;
 
     std::unique_ptr<Variants> variants;
 
