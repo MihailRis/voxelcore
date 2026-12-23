@@ -8,20 +8,28 @@
 
 static debug::Logger logger("app-scripts");
 
-AppScriptsControl::AppScriptsControl(const CoreParameters& params) {
-    io::path scriptFile =
-        params.scriptFile.empty()
-            ? "project:start.lua"
-            : std::string("script:") + params.scriptFile.filename().u8string();
-    if (io::exists(scriptFile)) {
-        logger.info() << "starting script: " << params.scriptFile.u8string();
-        scriptCoroutine = scripting::start_app_script(scriptFile);
+AppScriptsControl::AppScriptsControl(const CoreParameters& params)
+    : params(params),
+      scriptFile(
+          std::string("script:") + params.scriptFile.filename().u8string()
+      ) {
+    if (io::exists("project:start.lua")) {
+        startScript("project:start.lua");
     } else {
-        logger.warning() << "script does not exists: " << params.scriptFile.u8string();
+        startScript("core:scripts/default_start.lua");
     }
+    startScriptRunning = true;
 
     if (!params.headless) {
         loadProjectClientScript();
+    }
+}
+
+void AppScriptsControl::startScript(const io::path& file) {
+    logger.info() << "starting script: " << file.string();
+    scriptCoroutine = scripting::start_app_script(file);
+    if (scriptCoroutine) {
+        scriptCoroutine->update();
     }
 }
 
@@ -42,8 +50,20 @@ void AppScriptsControl::onScreenChange(const std::string& name, bool show) {
 }
 
 void AppScriptsControl::tick() {
-    if (scriptCoroutine && scriptCoroutine->isActive()) {
+    if (scriptCoroutine == nullptr) {
+        return;
+    }
+    if (scriptCoroutine->isActive()) {
         scriptCoroutine->update();
+    }
+    if (startScriptRunning && !scriptCoroutine->isActive()) {
+        startScriptRunning = false;
+        if (io::exists(scriptFile)) {
+            startScript(scriptFile);
+        } else if (io::exists("script:")){
+            logger.warning()
+                << "script does not exists: " << params.scriptFile.u8string();
+        }
     }
 }
 

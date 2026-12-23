@@ -5,6 +5,9 @@ local INT_BEZIER = animation.INT_BEZIER
 
 local bezier_interpolation = animation.maths.bezier_interpolation
 
+local register_track = __skeleton and __skeleton.register_track
+local NATIVE_GROUP_VALUES = 32
+
 local patterns =  {}
 local exclude_patters = {
     "end",
@@ -15,23 +18,21 @@ local exclude_patters = {
 }
 
 --  TODO: replace with actual expression -> lua translator
-local function process_expression(src, memoised, ismul)
-    if ismul then
+local function process_expression(src, mode)
+    if mode == 'mul' then
         src = string.format("(%s) * intensity + (1.0 - intensity)", src)
-    else
+    elseif mode == "add" then
         src = string.format("(%s) * intensity", src)
     end
 
     for i, pattern in ipairs(exclude_patters) do
         if src:find(pattern) then
-            debug.print(exclude_patters)
             error("invalid syntax "..string.escape(src))
         end
     end
     for i, pattern in ipairs(patterns) do
         local pattern_safe = string.pattern_safe(pattern.pattern)
         if src:find(pattern_safe) then
-            memoised[pattern.name] = pattern.pattern
             src = src:gsub(pattern_safe, pattern.name)
         end
     end
@@ -77,7 +78,7 @@ local env = {
             return keys[left].value
         end
         left = keys[left]
-        if interp == INT_CONST then
+        if not interp or interp == INT_CONST then
             return left.value
         end
         right = keys[right]
@@ -117,12 +118,13 @@ local env = {
             if target.set_rot then
                 target:set_rot(rot)
             end
-            if target.set_scale then
-                target:set_scale(scale)
+            if target.set_size then
+                target:set_size(scale)
             end
         end
     end,
-    dump = debug.print
+    dump = debug.print,
+    apply_track = __skeleton and __skeleton.apply_track,
 }
 
 local math_funcs = {
@@ -138,41 +140,48 @@ local is_multiplier = {
     [animation.CH_ZOOM] = true,
 }
 
-local function codegen_track(raw_track, lineset, memoised, keysets, use_tsf)
+local function codegen_line(raw_track, lineset, line, index, keysets)
+    if line.expression then
+        return "(" .. process_expression(line.expression,
+            is_multiplier[line.channel] and "mul" or "add") .. ")"
+    elseif line.keys then
+        local target_keysets = keysets[lineset.target_name]
+        if not target_keysets then
+            target_keysets = {}
+            keysets[lineset.target_name] = target_keysets
+        end
+        target_keysets[index] = line.keys
+
+        if line.curve_func then
+            local valueat = string.format("curves[%s]", string.escape(line.curve_func))
+            return string.format("value_at_custom(keysets['%s'][%d], t * %s %% %s, %s)",
+                lineset.target_name, index, raw_track.fps, line.period, valueat)
+        elseif line.channel == animation.CH_TEXTURE then
+            return string.format("string_at(keysets['%s'][%d], t * %s %% %s)",
+                lineset.target_name, index, raw_track.fps, line.period)
+        else
+            return string.format("value_at(keysets['%s'][%d], t * %s %% %s, %s)",
+                lineset.target_name, index, raw_track.fps, line.period, line.interp)
+        end
+    end
+end
+
+local function codegen_track(raw_track, lineset, keysets, use_tsf, target_type)
+    if lineset.target_type ~= target_type then
+        return ""
+    end
+
     local lines = lineset.lines
     local code = ""
     local has_tsf = false
     local translation = {false, false, false}
     local rotation = {false, false, false}
     local scale = {false, false, false}
+    local color = {false, false, false, false}
+
     for i, line in ipairs(lines) do
-        if line.expression then
-            code = code .. "\n   local l" .. i .. " = (" ..
-                process_expression(line.expression, memoised, is_multiplier[line.channel]) .. ")"
-        elseif line.keys then
-            local target_keysets = keysets[lineset.target_name]
-            if not target_keysets then
-                target_keysets = {}
-                keysets[lineset.target_name] = target_keysets
-            end
-            target_keysets[i] = line.keys
-
-            if line.curve_func then
-                local valueat = string.format("curves[%s]", string.escape(line.curve_func))
-
-                code = code .. string.format(
-                "\n   local l%d = value_at_custom(keysets['%s'][%d], t * %s %% %s, %s)",
-                i, lineset.target_name, i, raw_track.fps, line.period, valueat)
-            elseif line.channel == animation.CH_TEXTURE then
-                code = code .. string.format(
-                    "\n   local l%d = string_at(keysets['%s'][%d], t * %s %% %s)",
-                    i, lineset.target_name, i, raw_track.fps, line.period)
-            else
-                code = code .. string.format(
-                    "\n   local l%d = value_at(keysets['%s'][%d], t * %s %% %s, %s)",
-                    i, lineset.target_name, i, raw_track.fps, line.period, line.interp)
-            end
-        end
+        code = code .. string.format("\n   local l%d = ", i)
+            .. codegen_line(raw_track, lineset, line, i, keysets)
 
         if line.channel == animation.CH_TRANSLATE then
             translation[line.axis] = i
@@ -186,7 +195,31 @@ local function codegen_track(raw_track, lineset, memoised, keysets, use_tsf)
         elseif line.channel == animation.CH_ZOOM then
             code = code .. "\n   zoom = l" .. i
         elseif line.channel == animation.CH_TEXTURE then
-            code = code .. string.format("\n   target:set_texture(%s, %s)", lineset.target_name:escape(), "l"..i)
+            code = code .. string.format("\n   target:set_texture(%s, l%d)",
+                lineset.target_name:escape(), i)
+        elseif line.channel == animation.CH_MODEL then
+            code = code .. string.format("\n   target:set_model(bone_index, l%d)", i)
+        elseif line.channel == animation.CH_SHOW then
+            if target_type == "bone" then
+                code = code .. string.format("\n   target:set_visible(bone_index, l%d)", i)
+            else
+                code = code .. string.format("\n   target:set_visible(l%d)", i)
+            end
+        elseif line.channel == animation.CH_COLOR then
+            color[line.axis] = i
+        end
+    end
+
+    if color[1] or color[2] or color[3] or color[4] then
+        local color_vector = "{" ..
+            (color[1] and ("l" .. color[1]) or '1').. ", " ..
+            (color[2] and ("l" .. color[2]) or '1').. ", " ..
+            (color[3] and ("l" .. color[3]) or '1').. ", " ..
+            (color[4] and ("l" .. color[4]) or '1').. "}"
+        if target_type == "bone" then
+            code = code .. "\n   target:set_color(" .. color_vector .. ", bone_index)"
+        else
+            code = code .. "\n   target:set_color(" .. color_vector .. ")"
         end
     end
 
@@ -226,17 +259,18 @@ end
 local function codegen_rig_target(raw_track, context)
     local code = "\n if target.set_matrix and target.index then\n"
     for bone, lineset in pairs(raw_track.linesets) do
-        if lineset.target_type ~= "bone" and lineset.target_type ~= "texture" then
+        if lineset.target_type ~= "bone" then
             goto continue
         end
-        local lineset_code = codegen_track(
-            raw_track, lineset, context.memoised, context.keysets, true)
+        local lineset_code = codegen_track(raw_track, lineset, context.keysets, true, "bone")
 
+        code = code .. string.format("\n  local bone_index = target:index(%s)", string.escape(bone))
+        if context.has_tsf then
+            code = code .. "\n  local dst = target:get_matrix(bone_index)"
+        end
         code = code
-            .. string.format("\n  local bone_index = target:index(%s)"
-            .. "\n  local dst = target:get_matrix(bone_index)", string.escape(bone))
             .. "\n  do" .. lineset_code .. "\n  end\n"
-        if lineset.target_type == "bone" then
+        if context.has_tsf then
             code = code ..
                 "  target:set_matrix(bone_index, dst)\n"
         end
@@ -245,18 +279,137 @@ local function codegen_rig_target(raw_track, context)
     return code .. " end"
 end
 
-local function codegen_object_target(raw_track, context)
-    local code = "\n if target.set_pos then\n"
-    code = code .. "  local dst = DST\n"
-    local lineset = raw_track.linesets[""]
-    if not lineset then
+
+local function codegen_native_rig_target(raw_track, context, track_name)
+    if not register_track or not track_name then
+        return nil
+    end
+    local axis_indices = {X=1, Y=2, Z=3}
+    local rotation_order = raw_track.rotation_order or "XYZ"
+    local code = ""
+    local groups = 0
+    local group = {layout = {}, code = "", values = 0}
+
+    local function flush()
+        if #group.layout > 0 then
+            local id = register_track(track_name .. "#" .. groups, group.layout)
+            groups = groups + 1
+            local names = {}
+            for i = 1, group.values do
+                names[i] = "v" .. i
+            end
+            local declare = #names > 0 and ("\n  local " .. table.concat(names, ", ")) or ""
+            local args = #names > 0 and (", " .. table.concat(names, ", ")) or ""
+            code = code .. "\n  do" .. declare .. group.code
+                .. string.format("  apply_track(target.eid, %d%s)\n  end\n", id, args)
+        else
+            code = code .. group.code
+        end
+        group = {layout = {}, code = "", values = 0}
+    end
+
+    for bone, lineset in pairs(raw_track.linesets) do
+        if lineset.target_type ~= "bone" then
+            goto continue
+        end
+        local lineset_code = codegen_track(
+            raw_track, lineset, context.keysets, false, "bone")
+        local exported = {}
+        local entry = {name = bone}
+        do
+            local channels = {
+                [animation.CH_TRANSLATE] = {},
+                [animation.CH_ROTATE] = {},
+                [animation.CH_SCALE] = {},
+            }
+            for i, line in ipairs(lineset.lines) do
+                local by_axis = channels[line.channel]
+                if by_axis and type(line.axis) == "number" then
+                    by_axis[line.axis] = i
+                end
+            end
+            local function export(i)
+                table.insert(exported, i)
+                return #exported
+            end
+            local function vector(by_axis)
+                if not (by_axis[1] or by_axis[2] or by_axis[3]) then
+                    return nil
+                end
+                local v = {0, 0, 0}
+                for axis = 1, 3 do
+                    if by_axis[axis] then v[axis] = export(by_axis[axis]) end
+                end
+                return v
+            end
+            entry.t = vector(channels[animation.CH_TRANSLATE])
+            local rotation = channels[animation.CH_ROTATE]
+            for i = 1, 3 do
+                local axis = axis_indices[rotation_order[i]]
+                if rotation[axis] then
+                    entry.r = entry.r or {}
+                    table.insert(entry.r, axis - 1)
+                    table.insert(entry.r, export(rotation[axis]))
+                end
+            end
+            entry.s = vector(channels[animation.CH_SCALE])
+        end
+        if group.values + #exported > NATIVE_GROUP_VALUES then
+            flush()
+        end
+        local offset = group.values
+        local exports = ""
+        for k, line in ipairs(exported) do
+            exports = exports .. string.format("\n   v%d = l%d", offset + k, line)
+        end
+        for _, v in pairs({t = entry.t, s = entry.s}) do
+            for axis = 1, 3 do
+                if v[axis] > 0 then v[axis] = v[axis] + offset end
+            end
+        end
+        for i = 2, #(entry.r or {}), 2 do
+            entry.r[i] = entry.r[i] + offset
+        end
+        group.values = offset + #exported
+        group.code = group.code .. "\n  do" .. lineset_code .. exports .. "\n  end\n"
+        if entry.t or entry.r or entry.s then
+            table.insert(group.layout, entry)
+        end
+        ::continue::
+    end
+    flush()
+    return "\n if target.__native_rig then" .. code
+end
+
+local function codegen_texture_target(raw_track, context)
+    local code = ""
+    for _, lineset in pairs(raw_track.linesets) do
+        if lineset.target_type == "texture" then
+            code = code .. "\n  do"
+                .. codegen_track(raw_track, lineset, context.keysets, false, "texture")
+                .. "\n  end\n"
+        end
+    end
+    if #code == 0 then
         return ""
     end
-    local lineset_code = codegen_track(
-        raw_track, lineset, context.memoised, context.keysets, true)
-    code = code .. "\n  do" .. lineset_code .. "\n  end\n"
-    .. "  set_matrix(target, dst)\n"
-    return code .. " end"
+    return "\n if target.set_texture then" .. code .. " end\n"
+end
+
+local function codegen_object_target(raw_track, context)
+    local code = codegen_texture_target(raw_track, context)
+    local lineset = raw_track.linesets[""]
+    if not lineset then
+        return code
+    end
+    local lineset_code = codegen_track(raw_track, lineset, context.keysets, true)
+    code = code .. "  local dst = mat4.idt()\n"
+        .. "\n  do" .. lineset_code .. "\n  end\n"
+
+    if context.has_tsf then
+        code = code .. "  set_matrix(target, dst)\n"
+    end
+    return code
 end
 
 local function codegen_camera_target(raw_track, context)
@@ -266,43 +419,51 @@ local function codegen_camera_target(raw_track, context)
     if not lineset then
         return ""
     end
-    local lineset_code = codegen_track(
-        raw_track, lineset, context.memoised, context.keysets, false)
+    local lineset_code = codegen_track(raw_track, lineset, context.keysets, false, "camera")
     code = code .. "\n  do" .. lineset_code .. "\n  end\n"
     .. "  target:set_zoom(zoom)\n"
     return code .. " end"
 end
 
 
+local function has_transform_directive(raw_track)
+    for _, lineset in pairs(raw_track.linesets) do
+        for _, line in ipairs(lineset.lines) do
+            if line.channel == animation.CH_TRANSLATE or
+                line.channel == animation.CH_ROTATE or
+                line.channel == animation.CH_SCALE then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 function internals.compile_animation_track(raw_track, track_name)
     local code = ""
     local context = {
-        memoised = {},
         keysets = {},
         curves = {},
+        has_tsf = has_transform_directive(raw_track),
     }
     for name, curve in pairs(raw_track.curves) do
         context.curves[name] = load(string.format(
             "return function(kl, kr, t) return %s end",
-            process_expression(curve.func, context.memoised)
+            process_expression(curve.func, "curve")
         ), "<curve>", "t", env)()
     end
 
-    code = code .. codegen_rig_target(raw_track, context)
+    local native = codegen_native_rig_target(raw_track, context, track_name)
+    local rig = codegen_rig_target(raw_track, context)
+    if native then
+        rig = native .. " elseif" .. rig:sub(5)
+    end
+    code = code .. rig
     code = code .. codegen_object_target(raw_track, context)
     code = code .. codegen_camera_target(raw_track, context)
 
-    local memoised_code = ""
-    for name, expression in pairs(context.memoised) do
-        memoised_code = memoised_code .. "\n local " .. name .. " = "
-            .. expression
-    end
-
-    if #memoised_code > 0 then
-        code = memoised_code .. "\n" .. code
-    end
-
-    local src = "return function(target, t, intensity, m)\n m = m or 1\n"
+    local src = "return function(target, t, intensity, m)\n"
+        .. " m = m or 1\n intensity = intensity or 1.0\n"
         .. code .. "\nend"
 
     if animation.TRACE_CODEGEN then

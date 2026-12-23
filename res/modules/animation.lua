@@ -21,8 +21,10 @@ local function bezier_interpolation(k0, k1, t)
     local u = t
 
     for i=1,8 do
-        local x = bezier(k0.frame, k0.rx, k1.lx, k1.frame, u)
-        local dx = bezier_derivative(k0.frame, k0.rx, k1.lx, k1.frame, u)
+        local x = bezier(
+            k0.frame, k0.rx + k0.frame, k1.lx + k1.frame, k1.frame, u)
+        local dx = bezier_derivative(
+            k0.frame, k0.rx + k0.frame, k1.lx + k1.frame, k1.frame, u)
 
         if math.abs(dx) < 1e-8 then
             break
@@ -34,15 +36,18 @@ local function bezier_interpolation(k0, k1, t)
         if u > 1 then u = 1 end
     end
 
-    return bezier(k0.value, k0.ry, k1.ly, k1.value, u)
+    return bezier(k0.value, k0.ry + k0.value, k1.ly + k1.value, k1.value, u)
 end
 
-local this = {
+local M = {
     CH_TRANSLATE = 1,
     CH_ROTATE = 2,
     CH_SCALE = 3,
     CH_ZOOM = 4,
     CH_TEXTURE = 5,
+    CH_SHOW = 6,
+    CH_MODEL = 7,
+    CH_COLOR = 8,
 
     INT_CONST = 1,
     INT_LINEAR = 2,
@@ -65,14 +70,14 @@ function internals.store_animation(name, track)
     loaded_tracks[name] = track
 end
 
-function this.get_track(identifier)
+function M.get_track(identifier)
     return loaded_tracks[identifier]
 end
 
 local running_actions = {}
 local playing_tracks = {}
 
-function this.action(func)
+function M.action(func)
     table.insert(running_actions, coroutine.create(func))
 end
 
@@ -96,7 +101,7 @@ local PlayingTrack = {
     }
 }
 
-function this.play(name, target)
+function M.play(name, target)
     if target and target.reset_pose then
         target:reset_pose()
     end
@@ -133,6 +138,9 @@ function internals.on_animation_frame()
             if track_info.__timer > track.duration then
                 table.remove(playing_tracks, i)
             else
+                if track_info.target.reset_pose then
+                    track_info.target:reset_pose()
+                end
                 track.func(track_info.target, track_info.__timer)
             end
         end
@@ -151,4 +159,4 @@ function internals.restore_animation_backup()
     loaded_tracks, backup_tracks = backup_tracks, {}
 end
 
-return this
+return M

@@ -24,6 +24,7 @@
 #include "frontend/screens/Screen.hpp"
 #include "graphics/core/DrawContext.hpp"
 #include "graphics/core/Shader.hpp"
+#include "graphics/ui/elements/Frame.hpp"
 #include "graphics/ui/elements/Menu.hpp"
 #include "graphics/ui/GUI.hpp"
 #include "io/io.hpp"
@@ -132,7 +133,17 @@ void Engine::initialize(CoreParameters coreParameters) {
         logger.info() << "engine runs in headless mode";
     }
     if (params.projectFolder.empty()) {
-        params.projectFolder = params.resFolder;
+        auto userDefProjectPath =
+            params.userFolder / std::filesystem::u8path(DEFAULT_PROJECT_PATH);
+        auto resDefProjectPath =
+            params.resFolder / std::filesystem::u8path(DEFAULT_PROJECT_PATH);
+        if (std::filesystem::is_directory(userDefProjectPath)) {
+            params.projectFolder = userDefProjectPath;
+        } else if (std::filesystem::is_directory(resDefProjectPath)) {
+            params.projectFolder = resDefProjectPath;
+        } else {
+            params.projectFolder = params.resFolder;
+        }
     }
     paths = std::make_unique<EnginePaths>(params);
     loadProject();
@@ -306,6 +317,8 @@ void Engine::startPauseLoop() {
 }
 
 void Engine::renderFrame() {
+    gui->setDefaultLock(screen->isLockingCursor());
+    gui->refreshActiveFrame();
     if (input->isCursorLocked() != (gui->getActiveFrame() == nullptr)) {
         input->toggleCursor();
     }
@@ -436,7 +449,11 @@ Assets& Engine::requireAssets() {
     if (isHeadless()) {
         throw std::runtime_error("assets are not available in headless mode");
     }
-    return *assets->getStorage();
+    auto storage = assets->getStorage();
+    if (storage == nullptr) {
+        throw std::runtime_error("assets are not initialized");
+    }
+    return *storage;
 }
 
 AssetsLoader& Engine::acquireBackgroundLoader() {

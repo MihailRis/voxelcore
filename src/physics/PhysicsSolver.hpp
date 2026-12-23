@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Hitbox.hpp"
+#include "BroadPhase.hpp"
 
 #include "typedefs.hpp"
 #include "voxels/voxel.hpp"
@@ -38,19 +39,5 @@ private:
     std::vector<Sensor*> sensors;
     std::vector<Hitbox*> solidHitboxes;
     std::vector<Hitbox*> hitboxes;
-
-    void calcCollisions(
-        Hitbox& hitbox,
-        glm::vec3& vel,
-        glm::vec3& pos,
-        const glm::vec3& half,
-        float stepHeight,
-        float dt
-    );
-
-    void calcSubstep(Hitbox& hitbox, glm::vec3& vel, glm::vec3& pos, float dt);
-
-    bool calcCollisionNegY(Hitbox& hitbox, const glm::vec3& half, float dt);
-
-    void updateSensors(Hitbox& hitbox);
+    BroadPhase broadPhase;
 };

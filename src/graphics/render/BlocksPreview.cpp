@@ -37,6 +37,7 @@ std::unique_ptr<ImageData> BlocksPreview::draw(
         case BlockModelType::NONE:
             // something went wrong...
             break;
+        case BlockModelType::LIQUID:
         case BlockModelType::BLOCK:
             shader.uniformMatrix("u_apply", glm::translate(glm::mat4(1.0f), offset));
             batch.blockCube(glm::vec3(size * 0.63f), texfaces, 
@@ -46,7 +47,7 @@ std::unique_ptr<ImageData> BlocksPreview::draw(
         case BlockModelType::AABB:
             {
                 glm::vec3 hitbox {};
-                for (const auto& box : def.hitboxes) {
+                for (const auto& box : def.defaults.hitboxes) {
                     hitbox = glm::max(hitbox, box.size());
                 }
                 offset = glm::vec3(1, 1, 0.0f);

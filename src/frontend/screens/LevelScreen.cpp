@@ -24,7 +24,6 @@
 #include "logic/PlayerController.hpp"
 #include "logic/scripting/scripting.hpp"
 #include "logic/scripting/scripting_hud.hpp"
-#include "maths/voxmaths.hpp"
 #include "objects/Players.hpp"
 #include "objects/Entities.hpp"
 #include "physics/Hitbox.hpp"
@@ -56,7 +55,6 @@ LevelScreen::LevelScreen(
     auto& assets = *engine.getAssets();
     auto menu = engine.getGUI().getMenu();
     menu->reset();
-    gui.setActiveFrame("");
 
     auto player = level->players->get(localPlayer);
     assert(player != nullptr);
@@ -85,9 +83,29 @@ LevelScreen::LevelScreen(
     };
     keepAlive(settings.graphics.backlight.observe(resetChunks));
     keepAlive(settings.graphics.softLighting.observe(resetChunks));
-    keepAlive(settings.graphics.denseRender.observe([=](bool flag) {
-        resetChunks(flag);
+    keepAlive(settings.graphics.denseRender.observe([=](bool) {
+        resetChunks(false);
         frontend->getContentGfxCache().refresh();
+    }));
+    auto graphics = &settings.graphics;
+    auto shadowsMeshing = std::make_shared<bool>(
+        graphics->shadowsQuality.get() > 0 && graphics->advancedRender.get()
+    );
+    auto updateShadowsMeshing = [=]() {
+        bool enabled =
+            graphics->shadowsQuality.get() > 0 && graphics->advancedRender.get();
+        if (enabled == *shadowsMeshing) {
+            return;
+        }
+        *shadowsMeshing = enabled;
+        resetChunks(false);
+        frontend->getContentGfxCache().refresh();
+    };
+    keepAlive(settings.graphics.shadowsQuality.observe([=](int) {
+        updateShadowsMeshing();
+    }));
+    keepAlive(settings.graphics.advancedRender.observe([=](bool) {
+        updateShadowsMeshing();
     }));
     keepAlive(settings.camera.fov.observe([=](double value) {
         player->fpCamera->setFov(glm::radians(value));
@@ -237,8 +255,7 @@ void LevelScreen::update(float delta) {
         updateHotkeys();
     }
     updateAudio();
-    
-    auto menu = gui.getMenu();
+
     bool inputLocked =
         gui.getActiveFrame() || hud->isInventoryOpen() || gui.isFocusCaught();
     bool paused = hud->isPause();
@@ -264,18 +281,17 @@ void LevelScreen::update(float delta) {
     renderer->update(camera, delta * !hud->isPause());
 }
 
-void LevelScreen::draw(float delta) {
+void LevelScreen::draw(float) {
     Camera& camera = *playerController->getPlayer().currentCamera;
 
     const DrawContext ctx(nullptr, engine.getWindow(), batch.get());
 
     if (!hud->isPause()) {
+        renderer->updateEntitiesCulling(camera);
         scripting::on_entities_render(engine.getTime().getDelta());
-    }
-    renderer->renderFrame(ctx, camera, hudVisible, *postProcessing);
-    if (!hud->isPause()) {
         scripting::on_frontend_render();
     }
+    renderer->renderFrame(ctx, camera, hudVisible, *postProcessing);
 
     if (hudVisible) {
         hud->draw(ctx);
@@ -288,4 +304,8 @@ void LevelScreen::onEngineShutdown() {
     }
     controller->processBeforeQuit();
     controller->saveWorld();
+}
+
+bool LevelScreen::isLockingCursor() {
+    return true;
 }

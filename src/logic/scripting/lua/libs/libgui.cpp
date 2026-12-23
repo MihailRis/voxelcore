@@ -157,7 +157,18 @@ static int l_container_set_interval(lua::State* L) {
     if (auto container = std::dynamic_pointer_cast<Container>(node.node)) {
         lua::pushvalue(L, 3);
         auto runnable = lua::create_runnable(L);
-        container->listenInterval(interval, runnable);
+        return lua::pushinteger(
+            L, container->listenInterval(interval, runnable)
+        );
+    }
+    return 0;
+}
+
+static int l_container_clear_interval(lua::State* L) {
+    auto node = get_document_node(L, 1);
+    auto id = lua::tointeger(L, 2);
+    if (auto container = std::dynamic_pointer_cast<Container>(node.node)) {
+        container->cancelInterval(id);
     }
     return 0;
 }
@@ -446,9 +457,9 @@ static const std::string& request_node_id(const DocumentNode& docnode) {
 /// @brief Push UI-document node object to stack
 /// using lua argument at 1 as document name
 /// @param id UI-node id
-static int push_document_node(lua::State* L, const std::string& id) {
+static int push_document_node(lua::State* L, const std::string& id, int docIdx = 1) {
     lua::requireglobal(L, "__vc_get_document_node");
-    lua::pushvalue(L, 1);
+    lua::pushvalue(L, docIdx);
     lua::pushstring(L, id);
     return lua::call(L, 2, 1);
 }
@@ -498,6 +509,13 @@ static int p_get_clear(UINode* node, lua::State* L) {
 static int p_set_interval(UINode* node, lua::State* L) {
     if (dynamic_cast<Container*>(node)) {
         return lua::pushcfunction(L, lua::wrap<l_container_set_interval>);
+    }
+    return 0;
+}
+
+static int p_clear_interval(UINode* node, lua::State* L) {
+    if (dynamic_cast<Container*>(node)) {
+        return lua::pushcfunction(L, lua::wrap<l_container_clear_interval>);
     }
     return 0;
 }
@@ -626,6 +644,20 @@ static int l_gui_getattr(lua::State* L) {
         if (container == nullptr) {
             return 0;
         }
+        if (auto pagebox = dynamic_cast<Menu*>(docnode.node.get())) {
+            const auto& page = pagebox->getCurrent();
+            if (page.document != nullptr) {
+                lua::pushstring(L, page.document->getId());
+                return push_document_node(L, "root", lua::gettop(L));
+            }
+        } else if (auto iframe = dynamic_cast<InlineFrame*>(docnode.node.get())) {
+            auto document = iframe->getDocument();
+            if (document == nullptr) {
+                return 0;
+            }
+            lua::pushstring(L, document->getId());
+            return push_document_node(L, "root", lua::gettop(L));
+        }
         size_t index = lua::tointeger(L, 3) - 1;
         const auto& nodes = container->getNodes();
         if (index >= nodes.size()) {
@@ -667,6 +699,7 @@ static int l_gui_getattr(lua::State* L) {
             {"reposition", p_get_reposition},
             {"clear", p_get_clear},
             {"setInterval", p_set_interval},
+            {"clearInterval", p_clear_interval},
             {"placeholder", p_get_placeholder},
             {"hint", p_get_hint},
             {"valid", p_is_valid},

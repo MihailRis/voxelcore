@@ -11,10 +11,9 @@
       "zlib",
       "luajit",
       "libvorbis",
-      "entt",
       "gtest",
       "curl",
       "freetype",
       "openssl"
     ]
-  }
+}

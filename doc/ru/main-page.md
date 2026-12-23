@@ -1,7 +1,10 @@
 # Документация
 
-> [!WARNING]
-> Версия находится в разработке. Перейдите к [документации для 0.31.](https://github.com/MihailRis/voxelcore/blob/release-0.31/doc/ru/main-page.md)
+Документация VoxelCore 0.34.
+
+>![WARNING]
+> В этой ветке ведётся разработка VoxelCore 0.34, API нестабилен.
+> [Перейти к документации VoxelCore 0.33](https://github.com/MihailRis/voxelcore/blob/release-0.33/doc/ru/main-page.md)
 
 ## Разделы
 
@@ -13,6 +16,7 @@
 - [Контент‐паки](content-packs.md)
 - [Модели блоков](block-models.md)
 - [Предзагрузка ассетов](assets-preload.md)
+- [Проекты](projects.md)
 - [Рекомендации по использованию движка](engine-use-recommendations.md)
 - [Ресурсы (resources.json)](resources.md)
 - [Риггинг](rigging.md)

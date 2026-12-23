@@ -23,6 +23,8 @@ struct UVRegion;
 
 class BlocksRenderer final {
 public:
+    static constexpr float DEFAULT_DIRECTIONAL_LIGHT_FACTOR = 0.3f;
+
     BlocksRenderer(
         size_t capacity,
         const Block* const* blockDefs,
@@ -56,6 +58,8 @@ private:
     bool cancelled = false;
     bool densePass = false;
     bool denseRender = false;
+    float directionalLightFactor = 0.0f;
+
     AABB meshAABB {};
     const Chunk* chunk = nullptr;
     const VoxelsRenderVolume* voxelsBuffer = nullptr;
@@ -124,7 +128,7 @@ private:
         const glm::ivec3& coord,
         const UVRegion(&faces)[6], 
         const Block* block, 
-        ubyte rotation,
+        blockstate states,
         bool lights,
         bool ambientOcclusion
     );
@@ -137,11 +141,32 @@ private:
     );
     void blockCustomModel(
         const glm::ivec3& icoord,
-        const Block& block, 
+        const Block& block,
         blockstate states,
         bool lights,
         bool ao
     );
+    void blockLiquid(
+        const glm::ivec3& coord,
+        const UVRegion(&faces)[6],
+        const Block& block,
+        blockstate states,
+        bool lights,
+        bool ao
+    );
+    void liquidFace(
+        const glm::ivec3& coord,
+        const glm::ivec3& X,
+        const glm::ivec3& Y,
+        const glm::ivec3& Z,
+        const float (&heights)[4],
+        const UVRegion& region,
+        bool lights,
+        bool ao,
+        bool flowUv
+    );
+    const voxel* pickLocal(const glm::ivec3& pos) const;
+    bool isSameLiquid(const glm::ivec3& pos, const Block& def) const;
 
     // Does block allow to see other blocks sides (is it transparent)
     bool isOpen(const glm::ivec3& pos, const Block& def, const Variant& variant) const {

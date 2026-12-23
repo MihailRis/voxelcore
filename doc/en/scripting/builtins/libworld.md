@@ -1,14 +1,21 @@
 # *world* library
 
+Existing world logic parameters:
+
+| Parameter      | Type | Default | Description                   |
+| -------------- | ---- | ------- | ----------------------------- |
+| `random_ticks` | bool | `true`  | Enables random block ticking. |
+| `block_ticks`  | bool | `true`  | Enables block ticking.        |
+
 ```lua
 -- Checks if world is open
 world.is_open() -> bool
 
--- Returns worlds information.
+-- Returns world information.
 world.get_list() -> tables array {
     -- world name
     name: str,
-    -- world icon/preview (loading automatically)
+    -- world icon/preview (loaded automatically)
     icon: str
     -- engine version the world was saved on
     version: {int, int}
@@ -32,6 +39,14 @@ world.get_total_time() -> number
 
 -- Returns world seed.
 world.get_seed() -> int
+
+-- Returns a world logic parameter value by name.
+-- Only predefined parameters are supported.
+world.get_logic(name: str) -> any
+
+-- Sets a world logic parameter by name.
+-- Only predefined parameters are supported.
+world.set_logic(name: str, value: any)
 
 -- Returns generator name.
 world.get_generator() -> str
@@ -99,7 +114,7 @@ world.raycast(
         -- id of the block types used for filtering
         filter_blocks: table<string|number> = nil,
         -- exclusion filtering mode:
-        --   if true, filter_blocks defines the list Ignored
+        --   if true, filter_blocks defines the list of ignored block types
         blocks_exclusion: bool = true,
         -- include blocks with selectable=false
         nonselect_blocks: bool = false;
@@ -112,5 +127,3 @@ world.raycast(
     length: number, -- ray length
     normal: vec3, -- normal vector of the surface touched by the ray
 } or nil if the ray did not touch a block or entity
-```
-```

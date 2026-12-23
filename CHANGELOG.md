@@ -1,181 +1,123 @@
-# 0.31 - 2026.03.22
+# 0.33 - 2026.11.29
 
-[Documentation](https://github.com/MihailRis/VoxelEngine-Cpp/tree/release-0.31/doc/en/main-page.md) for 0.31
+[Documentation](https://github.com/MihailRis/VoxelEngine-Cpp/tree/release-0.33/doc/en/main-page.md) for 0.33
 
 Table of contents:
 
-- [New Features](#new-features)
+- [Performance](#performance)
 - [Added](#added)
 - [New Functions](#new-functions)
 - [Changes](#changes)
 - [Fixes](#fixes)
 
+## Performance
 
-## New Features
-
-- solid entities with solid hitboxes
-- rendering ui to texture with 'frame' element
-- loading vector fonts support with freetype library
-- defining skeletons in VCM files
-- project permissions system
-- executing commands from stdin ('--stdin-cmd' command line argument enables it)
+- optimized physics
+- optimized pathfinding
+- optimized entities render
+- optimized skeleton animation
+- optimized SSAO
 
 ## Added
 
-- added clouds, so sky is no more so deadly clear
-- ui:
-    - added 'onmouseenter', 'onmouseleave' events
-    - added 'zIndex' common scripting property
-    - added 'inventory' scripting property to slot element
-    - added 'font' attribute
-    - added 'text-align' label attribute
-    - added 'frame' element
-    - added 'fallback' image attribute
-- particles:
-    - added 'spawn_offset' property
-- audio:
-    - added acoustic effects (reverb)
-    - added 'audio.acoustic-effects' setting
-    - added 'record-audio' project permission
-- projects system:
-    - added project permissions configuration
-    - added 'debugging' permission
-- added 'base:flat_grass' world generator
-- added ssao quality setting
-- added background assets loader
-- vcm format:
-    - added 'bone' (model/skeleton node) element
-    - added 'tri' (triangle) element
-- added 'on_inventory_interact' hud event
-- added weather properties:
-    - 'sky_tint'
-    - 'clouds_tint'
-    - 'min_sky_light'
-- added block properties:
-    - 'grounding-behaviour' (extended blocks)
-    - explicit 'solid' visual property
-- added world generator parameters:
-    - 'player-spawn-radius'
-    - 'player-min-spawn-height'
-    - 'player-max-spawn-height'
-- added 'material' entity property
-- added patch number to engine build produced by release pipeline
-- new functions arguments:
-    - added 'skeleton_name' argument to assets.parse_model
-    - added 'include_non_selectable' argument to block.raycast
-    - added 'variant_index' argument to block.get_model, block.model_name, block.get_textures
-    - added optional 'emission' argument to gfx.blockwraps.wrap
-    - added gui.load_document namespace extension table 
-- added freetype dependency
+- added blocks to base pack:
+    - `abstract_stairs`
+    - `brick_stairs`
+- automatic missing content removal from UI
+- sub-process interaction
+- better entities semi-transparency
+- VCA directives:
+    - `@model` - bone model replacement
+    - `@show` - visibility of a bone or entire skeleton/object
+    - `@color` - color of the bone or entire skeleton/object (RGBA)
+- world logic parameters:
+    - `random_ticks`
+    - `block_ticks`
+- variant-based hitboxes
+- `something/*` patterns in preload.json
+- events:
+    - can_be_placed block event
+    - on_assets_loading content event
+    - tps argument to on_world_tick event
+- pathfinding:
+    - agent width, height
+    - direct paths where availble
+- ui methods:
+    - element:clearInterval
+- `defaults.toml` parameters:
+    - `inventory-layout`
+    - `hotbar-layout`
+- entity.properties table
+- new entity properties:
+    - `translucent`
+- new block properties:
+    - `abstract`
+    - `uv-lock`
+- entity rotation interpolation
+- engine patch number
+- vertices count info in debug panel
 
 ## New Functions
 
-- assets.request_texture
+- app.delete_world_content
+- app.get_stdin_stream
+- app.get_stdout_stream
+- assets.parse_skeleton
 - block.get_hitbox
-- entity.rigidbody:get_elasticity
-- entity.rigidbody:get_mass
-- entity.rigidbody:get_material
-- entity.rigidbody:set_elasticity
-- entity.rigidbody:set_mass
-- entity.rigidbody:set_material
-- entity.rigidbody:get_ground_vel
-- gfx.blockwraps.set_faces
-- gfx.blockwraps.set_tints
-- gui.close_menu
-- gui.create_frame
-- gui.get_active_frame
-- gui.set_active_frame
-- hud.get_second_inventory
-- hud.is_player_inventory_open
-- mat4.perspective
-- quat.from_euler
-- session.get
-- session.has
-- session.reset
-
-now documented:
-
-- audio.input.get_input_info
-- gui.ask
-- gui.show_message
+- skeleton:get_bone_offset
+- hud.is_hotbar_visible
+- hud.set_hotbar_visible
+- pathfinding.set_width
+- pathfinding.set_height
+- player.get_hotbar_size
+- player.set_hotbar_size
+- world.get_logic
+- world.set_logic
 
 ## Changes
 
-- minor visual restoration
-- assets.parse_model now supports OBJ format
-- chunks loading optimizations
-- app.load_content, app.reset_content, app.reconfig_packs and app.config_packs calling limited to app script coroutine and time.post_runnable context
-- debug panel updated a bit
-- pass app library from standard pages loader
-- skeletons are now assets
+- app.get_version now returns 3 numbers instead of 2
+- removed EnTT dependency
+- breaking: on_block_broken timing
+- assets.parse_model now supports OBJ and VEC3 formats
 
 ## Fixes
 
-- [fix vec3 shadeless flag](https://github.com/MihailRis/voxelcore/commit/5e05b44c26c1b57aaceb5e3478ccf5f98e3f14d7)
-- [fix: missing extended block size limit check](https://github.com/MihailRis/voxelcore/commit/9628177698b29488965bffc60fa305e752245c13)
-- [fix extended block grounding](https://github.com/MihailRis/voxelcore/commit/0b7dc14f5512478c7b7df408bab007d06de6f9ae)
-- [fix blocks variants](https://github.com/MihailRis/voxelcore/commit/0cc8c70a1704bf511635c1c1e19fe707e8477127)
-- [fix fatal exception caused by empty skeleton model texture name](https://github.com/MihailRis/voxelcore/commit/fc04284b34d5dfc8afd008933b61644dda6b73c6)
-- [fix blocks random tick](https://github.com/MihailRis/voxelcore/commit/9ac8406558ebe6183071545aeb8e34a968503c18)
-- [fix 'attempt to compare string with number' in audio.input.fetch](https://github.com/MihailRis/voxelcore/commit/ba2546e096c93e13fc0abfcf0e0447eb1721960f)
-- [fix: FFI library access from non-built-in scripts vulnerability](https://github.com/MihailRis/voxelcore/commit/a32845d083f3d2528f04eebe173ed7358cd2cf14)
-- [fix non-lighted chunks saving](https://github.com/MihailRis/voxelcore/commit/5b8c2d6162092f3655e2d857fa75ee42d879e604)
-- [fix: attempting to build lights in non-local players chunk matrices](https://github.com/MihailRis/voxelcore/commit/3308a61d560c2d9bbff0c81d2ed5d391103ec5d0)
-- [fix extended blocks collision detection](https://github.com/MihailRis/voxelcore/commit/c8e884009bdc7b7ee8025b05cfb12284f340d0af)
-- [fix: block inventory not removing in some cases](https://github.com/MihailRis/voxelcore/commit/e4d21c940be9048076180976eaba31f0138661a3)
-- [fix extended blocks culling on chunk borders](https://github.com/MihailRis/voxelcore/commit/7abbe43c3cf21bbf7afa3cf392b08e52950fa163)
-- [fix: player name text is still visible when suspended](https://github.com/MihailRis/voxelcore/commit/49aa7cdfba19ebc6d141dca28f7ed269c2e443fa)
-- [fix: crouching falling prevention does not reset velocity & fix small hitboxes horizontal collision](https://github.com/MihailRis/voxelcore/commit/bfa8b7cf3d483b2ea3f4f7166f49b1682a471363)
-- [fix: macos build pipeline uses OpenAL.Framework instead of openal-soft](https://github.com/MihailRis/voxelcore/commit/cd537cc1cbf490b614cdbd8ab38a3a26364c29f6)
-- [fix: assets access attempts in headless mode leading to segfaults](https://github.com/MihailRis/voxelcore/commit/a92efe581f3b6a37f3217684a7174efb50bb6ef9)
-- [fix crash in headless](https://github.com/MihailRis/voxelcore/commit/2b4c3c08f35c0ce0de85789a27b77a47ce134c53)
-- [fix advanced render setting tooltip](https://github.com/MihailRis/voxelcore/commit/fcbbf4814a10b6db09ba30e90b21be7dc0c96d9f)
-- [fix io_stream.write_line](https://github.com/MihailRis/voxelcore/commit/4809003aa8af28ed04d78a396f32580ee5506c39)
-- [fix bytearray view classes](https://github.com/MihailRis/voxelcore/commit/3f68fc1fc4fce39328a570253583d9a796779d7d)
-- [fix extra faces when dense mode is off](https://github.com/MihailRis/voxelcore/commit/89485dc592f138cd244d61ac6871d745c3e82e9d)
-- [fix fatal error when skeleton is missing](https://github.com/MihailRis/voxelcore/commit/8b5261f4f14ee31894dcf5125a4836ff140de8a9)
-- [fix entity skeleton name serialization](https://github.com/MihailRis/voxelcore/commit/d07c8e523429393a26dbccaaf7fc7275079fa577)
-- [fix on_chunk_register_event](https://github.com/MihailRis/voxelcore/commit/d197415739f0e75369a4b14de808ce9c16c808d8)
-- [fix: player entity body is active before player flight state applied](https://github.com/MihailRis/voxelcore/commit/5785060ffb85edb33c72410e0c65123c094fb3dd)
-- [fix: player not spawning entity after set_suspended(pid, false)](https://github.com/MihailRis/voxelcore/commit/088bfc878efc05fdd92078581068e16d1e38f652)
-- [fix incorrect 3d text preset for existing players](https://github.com/MihailRis/voxelcore/commit/d9a914ee5423ec216e216f6839785a887eb47036)
-- [fix: player.set_suspend(pid, true) leaves entity in the world](https://github.com/MihailRis/voxelcore/commit/a4fc4a5044d394a8f1d054ecf76d18c6ebba0a78)
-- [fix nested vcm elements](https://github.com/MihailRis/voxelcore/commit/22e0c469c006217b82b1dcac9193cd38b8072cd2)
-- [fix unchecked indices buffer overflow](https://github.com/MihailRis/voxelcore/commit/336ae09f669fe734ac9a69ebcbb3550596f26a56)
-- [fix gui.show_input_dialog key:escape reaction](https://github.com/MihailRis/voxelcore/commit/1644751b1a32a3ecc2b4604e4a5a1cb00c7692bd)
-- [fix app.reset_content args](https://github.com/MihailRis/voxelcore/commit/43fa181398c6064fd165cd6244ed4847933cef4c)
-- [fix gfx.posteffects.set_intensity](https://github.com/MihailRis/voxelcore/commit/f171d3e30844c69a0675d23db583f34abdcd4f6c)
-- [fix blocks raycast filter](https://github.com/MihailRis/voxelcore/commit/ce769143f881afbaa1136ec6a0692ff2b4cc2bd4)
-- [fix conditional jump or move depends on uninitialised value in GLFWWindow](https://github.com/MihailRis/voxelcore/commit/e371153288c3eb99e568fe19fb725f151d6a58ac)
-- [fix debugging server creation](https://github.com/MihailRis/voxelcore/commit/72040b5dbb37c6588a53e6d7584f16e98ed0a8e2)
-- [fix on_blocks_tick interval](https://github.com/MihailRis/voxelcore/commit/cd43d9545a52ca153b7548585c65af8b98bbfc7f)
-- [fix: inventory interaction on "disablePlayerInventory = true"](https://github.com/MihailRis/voxelcore/commit/dba10805f8d98aedf6d7ab3f5f8d7ca5c2280e8e)
-- [fix: checkbox hover color](https://github.com/MihailRis/voxelcore/commit/76d5af85cc04b6560e7dde4cb9116b8d6d638036)
-- [fix a typo in the vector3:rot and duplicate vector2.\_\_eq](https://github.com/MihailRis/voxelcore/commit/334666a5615e0996fa036cc44ed94777aee76867)
-- [fix gfx.blockwraps.set_texture](https://github.com/MihailRis/voxelcore/commit/e423c746280c690ab26a217b1e8668253cdd1372)
-- [fix: chunk border wigth change when render block selection](https://github.com/MihailRis/voxelcore/commit/963e7d78f5f555940517e9afa4dccafbe7085d17)
-- [fix block model change wrapper reaction](https://github.com/MihailRis/voxelcore/commit/6d6d38c2180ae79d69498acdd3a525399579995a)
-- [fix: InventoryView: when moving one object with the right mouse button, the phantom remained](https://github.com/MihailRis/voxelcore/commit/c7da5fa5698113710dca986516372a483ebfa0c7)
-- [fix: integers signs are unspecified in binary_json_spec.md](https://github.com/MihailRis/voxelcore/commit/e5f9e4d02aba96678afac533be9679523487006b)
-- [fix fragment:place lights](https://github.com/MihailRis/voxelcore/commit/7a513949e94764797abd09410836f4475da8156a)
-- [fix: 'shadeless' block property ignored if custom model is used](https://github.com/MihailRis/voxelcore/commit/78062e2197be750d3a6fa87d44e8079286323cdd)
-- [fix custom model blocks lighting](https://github.com/MihailRis/voxelcore/commit/36f7fb759a6266edae91f2e2986882eba066bdaf)
-- [fix inventory.set](https://github.com/MihailRis/voxelcore/commit/c394df4e07641b9c18dc8a4ee1bcd1c519a82f66)
-- [fix fatal error on invalid item id in inventory](https://github.com/MihailRis/voxelcore/commit/180dd5051b5a7358200ae705fd20b632b0d96f72)
-- [fix on_block_tick timer](https://github.com/MihailRis/voxelcore/commit/77b4382577dc9cc3a21317190290e9019355ec9b)
-- [fix on_block_tick triggered while paused](https://github.com/MihailRis/voxelcore/commit/4d53eb97c359b7453209af91eedfe56b03042a6e)
-- [fix hover elements lifetime](https://github.com/MihailRis/voxelcore/commit/55e4e6de02e606b756dba57cefe2fdb3574c389d)
-- [fix shadeless blocks with soft lights disabled](https://github.com/MihailRis/voxelcore/commit/ea8e1301eadcc1298668bcc5d7c6d9893f916e1d)
-- [fix libpng error handling](https://github.com/MihailRis/voxelcore/commit/ba405ee6fc1541c2e84f62a6a047da711a313ff4)
-- [fix corrupted voxel reset](https://github.com/MihailRis/voxelcore/commit/e0b5c8457b93d2caa9d7959a28960cd456bbd61d)
-- [fix overriden content units scripts overriding](https://github.com/MihailRis/voxelcore/commit/719ba6e17a995d689e2c6e4845d920b6c42856c1)
-- [fix block ticks](https://github.com/MihailRis/voxelcore/commit/4a880177da63b282d0889493c4497bf81c4780ae)
-- [fix nil coords passed to on_block_tick](https://github.com/MihailRis/voxelcore/commit/ee21debe520a48759af9bbe2a27de148d91b371c)
-- [fix: incomplete size transform support by entities](https://github.com/MihailRis/voxelcore/commit/fefc975832685f1377736aefd8a048b1fd943130)
-- [fix exception if model having invalid variable texture passed to modelviewer](https://github.com/MihailRis/voxelcore/commit/1d56d83b72d59da34ceac5cc104ce3aa278dd299)
-- [fix canvas:set_data with table argument](https://github.com/MihailRis/voxelcore/commit/e678195a2ae3cfd1ddc39435dd103292806dd4bc)
-- [fix generated item's script](https://github.com/MihailRis/voxelcore/commit/4df4209bc59944e97102be7a618292378dc301a4)
-- [fix ui elements overriding](https://github.com/MihailRis/voxelcore/commit/c214d70f1d33785f9262c552a6f7b933b41e9125)
-- [fix: pack environment not passed to components](https://github.com/MihailRis/voxelcore/commit/69cf4c1c046281106571341702c48d74c27a3788)
-- [fix 'unexpected end' while parsing .obj](https://github.com/MihailRis/voxelcore/commit/31e7a4ebc0076b6fdb12f4775ffba0903a11ba4e)
-- [fix: bad_alloc if canvas element size is negative](https://github.com/MihailRis/voxelcore/commit/7c74eece99e1ec52e3022803975c92b951ec11c0)
+- [animation fixes](https://github.com/MihailRis/voxelcore/commit/ef4207aed092bee8a0f1a658fadcae84d1324d51)
+- [fix chunks render limits](https://github.com/MihailRis/voxelcore/commit/ef85592e21320bbc121d439c919379ba92e97f5e)
+- [fix 'selectable' with static entities](https://github.com/MihailRis/voxelcore/commit/3c7755f61bab3e3311a089d8b99024ad081d1c10)
+- [fix vca 'configure' directive parsing](https://github.com/MihailRis/voxelcore/commit/76e5e5b6f847e597d53180802957517701de7b8a)
+- [fix 'mouse:' input prefix is not available](https://github.com/MihailRis/voxelcore/commit/cf35023adfb504cabf3bd825dd2079743f24f46f)
+- [fix locked cursor if world was closed with menu hidden](https://github.com/MihailRis/voxelcore/commit/5060a8635deca8f8a9867fcd4006988f48a5b432)
+- [fix outdated doc/*/scripting/builtins/libgfx-skeletons.md](https://github.com/MihailRis/voxelcore/commit/e8a83423d8d0c6bbc14f6974b7c05c106801ddbf)
+- [fix reload_module ignoring pack environment](https://github.com/MihailRis/voxelcore/commit/d8017ff99553039e6d0114a033eb9c352076eaee)
+- [fix zip archives paths and add zip files test](https://github.com/MihailRis/voxelcore/commit/fa5466f675a381861e20dcbb8c2e7ba33288f557)
+- [fix crash in create_zip for files without modification time](https://github.com/MihailRis/voxelcore/commit/a56158b78e3ffcb7be7af2951375adb5dc4ac2e0)
+- [fix shader info log is truncated](https://github.com/MihailRis/voxelcore/commit/bf98174e1531b70ff0d4be523e6f71195d1c595e)
+- [fix '--test' run.sh](https://github.com/MihailRis/voxelcore/commit/bd3ad9f9644ceeb40c09c330cdf590ed5fff4978)
+- [fix: entities frustum-culling not uses hitbox size (it uses entity scale only)](https://github.com/MihailRis/voxelcore/commit/40db547817c94b1476551053002e2e3455fda57a)
+- [fix modelviewer background is not transparent](https://github.com/MihailRis/voxelcore/commit/e57e6a5cbee1543e43917ff5debde8d7732ce03d)
+- [fix registry access in generator scripts](https://github.com/MihailRis/voxelcore/commit/ab129367adc2f515e9452d4928163df2715e0a04)
+- [fix: missing network.request protocol filter](https://github.com/MihailRis/voxelcore/commit/6f466d52f263081c72595a61bc2efdf958e4acb9)
+- [fix potential fatal errors](https://github.com/MihailRis/voxelcore/commit/f246619c6bbc2c144e36475cf7fcc16c3df21b73)
+- [fix: model-primitives texture regions are broken](https://github.com/MihailRis/voxelcore/commit/7e41439e1ac4116e6d32b046923ab13e3cd20706)
+- [fix player serialization](https://github.com/MihailRis/voxelcore/commit/73c16a2f586a94eaea13334b9149c6013d9b69ac)
+- [fix docs typos and other trash](https://github.com/MihailRis/voxelcore/commit/ef61e28f50f96d049a0964e761966b5631180a8c)
+- [fix animation & disable codegen trace](https://github.com/MihailRis/voxelcore/commit/0f71e1a15262b3daed887c46807e2fa572779282)
+- [fix cyrillic in file path (Windows)](https://github.com/MihailRis/voxelcore/commit/f8101011a0383c8fe86bb126d440eeeca9c9afb5)
+- [fix world.raycast](https://github.com/MihailRis/voxelcore/commit/28648381f1118c3e86d183ba01730f239af0e70c)
+- [fix block library typos](https://github.com/MihailRis/voxelcore/commit/b49075347aadb7155c596802d3fa34ca9b61ca48)
+- [fix block.set behaviour if world is not open](https://github.com/MihailRis/voxelcore/commit/bf55ffa183fcaec4be9441e377d1da7aaa6727eb)
+- [fix project start script not actually started before first tick](https://github.com/MihailRis/voxelcore/commit/581702a836064a465d5e239bade6afb5becc28a4)
+- [fix content-related app functions timings](https://github.com/MihailRis/voxelcore/commit/b2bbef699cfa4f6d5b2173e1c29d0efd1502fe9d)
+- [fix entity.transform size animation](https://github.com/MihailRis/voxelcore/commit/59047f3c6aeb81905303b24b5647783dddc7bd5c)
+- [fix app.config_packs adding default packs twice in a client app script](https://github.com/MihailRis/voxelcore/commit/3b0efb674a46ae7593dd5048409515ee76d912a2)
+- [fix entities frustum culling](https://github.com/MihailRis/voxelcore/commit/c21871c3c94a99dc3164f5b6762ebbb55db9f6a4)
+- [fix core:pathfinding with low refresh interval](https://github.com/MihailRis/voxelcore/commit/cb5bebf3ae69f8558a1e9aa68aecdc0cb94b5482)
+- [fix content inheritance issues](https://github.com/MihailRis/voxelcore/commit/c9cc301e46266471c3f065872ba3f0933c2d80a4)
+- [fix audio streams cleanup](https://github.com/MihailRis/voxelcore/commit/1bb66ebf1fc0114b92f5cd321a50255fdd5fb68f)
+- [fix lighting settings based chunk meshes rebuilding](https://github.com/MihailRis/voxelcore/commit/c641a18d32b32c1412ff52fab6655354463b2547)
+- [fix reverb room rolloff factor minimum value](https://github.com/MihailRis/voxelcore/commit/f4d4209e48fe5c3cc2989e0c8cd7d755c2912fe7)
+- [fix fatal errors caused by incorrect interval event callbacks timing](https://github.com/MihailRis/voxelcore/commit/9be7cfa72425533641c05b3736bcdc8129db56bb)
+- [fix headless tick rate: schedule ticks by deadlines](https://github.com/MihailRis/voxelcore/commit/67c913041e0d185b5e70dc1dc2f9cec4250af9a5)
+- [fix math.random seed being the same on every launch](https://github.com/MihailRis/voxelcore/commit/457891594361f8a315a4c05e303010a4bb9a0c9c)

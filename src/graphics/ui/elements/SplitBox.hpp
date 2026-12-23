@@ -11,7 +11,10 @@ namespace gui {
         virtual void refresh() override;
         virtual void fullRefresh() override;
         virtual void doubleClick(int x, int y) override;
+
+        void setOnSplitDrag(doubleconsumer callback);
     private:
         float splitPos;
+        doubleconsumer onSplitDrag;
     };
 }

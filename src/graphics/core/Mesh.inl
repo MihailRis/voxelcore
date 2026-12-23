@@ -3,14 +3,6 @@
 #include "MeshData.hpp"
 #include "gl_util.hpp"
 
-inline constexpr size_t calc_size(const VertexAttribute attrs[]) {
-    size_t vertexSize = 0;
-    for (int i = 0; attrs[i].count; i++) {
-        vertexSize += attrs[i].size();
-    }
-    return vertexSize;
-}
-
 template <typename VertexStructure>
 inline std::vector<IndexBufferData> convert_to_ibd(const MeshData<VertexStructure>& data) {
     std::vector<IndexBufferData> indices;
@@ -126,21 +118,43 @@ void Mesh<VertexStructure>::draw(unsigned int primitive, int iboIndex) const {
     
     if (!ibos.empty()) {
         if (iboIndex < ibos.size()) {
+            size_t indexCount = ibos.at(iboIndex).indexCount;
             glBindVertexArray(vao);
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibos[iboIndex].ibo);
             glDrawElements(
-                primitive, ibos.at(iboIndex).indexCount, GL_UNSIGNED_INT, nullptr
+                primitive, indexCount, GL_UNSIGNED_INT, nullptr
             );
             glBindVertexArray(0);
+            MeshStats::vertices += indexCount;
         }
     } else if (vertexCount > 0) {
         glBindVertexArray(vao);
         glDrawArrays(primitive, 0, vertexCount);
         glBindVertexArray(0);
+        MeshStats::vertices += vertexCount;
     }
 }
 
 template <typename VertexStructure>
 void Mesh<VertexStructure>::draw() const {
     draw(GL_TRIANGLES);
+}
+
+template <typename VertexStructure>
+template <typename InstanceStructure>
+void Mesh<VertexStructure>::drawInstanced(
+    const InstanceBuffer<InstanceStructure>& instances,
+    size_t first,
+    size_t count
+) const {
+    if (vertexCount == 0 || count == 0) {
+        return;
+    }
+    MeshStats::drawCalls++;
+
+    glBindVertexArray(vao);
+    instances.bind(count_attributes(VertexStructure::ATTRIBUTES), first);
+    glDrawArraysInstanced(GL_TRIANGLES, 0, vertexCount, count);
+    glBindVertexArray(0);
+    MeshStats::vertices += vertexCount * count;
 }

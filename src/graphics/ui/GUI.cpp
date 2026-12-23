@@ -1,8 +1,5 @@
 #include "GUI.hpp"
 
-#include <algorithm>
-#include <utility>
-
 #include "assets/Assets.hpp"
 #include "debug/Logger.hpp"
 #include "elements/Label.hpp"
@@ -17,7 +14,6 @@
 #include "graphics/core/Shader.hpp"
 #include "graphics/core/Font.hpp"
 #include "graphics/core/DrawContext.hpp"
-#include "graphics/core/Shader.hpp"
 #include "gui_util.hpp"
 #include "window/Camera.hpp"
 #include "window/Window.hpp"
@@ -250,6 +246,15 @@ void GUI::act(float delta, const glm::uvec2& vp) {
 
     updateTooltip(delta);
 
+    for (auto it = popups.begin(); it != popups.end(); ) {
+        auto popup = it->lock();
+        if (!popup || popup->getParent() != container.get()) {
+            it = popups.erase(it);
+            continue;
+        }
+        ++it;
+    }
+
     const auto& cursor = input.getCursor();
     if (!cursor.locked && activeFrame) {
         actMouse(*activeFrame, delta, cursor);
@@ -349,8 +354,12 @@ bool GUI::isFocusCaught() const {
     return focus && focus->isFocuskeeper();
 }
 
-void GUI::add(std::shared_ptr<UINode> node) {
+void GUI::add(std::shared_ptr<UINode> node, bool popup) {
     rootDocument->pushIndices(node);
+    if (popup) {
+        popups.push_back(node);
+        refreshActiveFrame();
+    }
     container->add(std::move(node));
 }
 
@@ -359,7 +368,7 @@ void GUI::addFrame(std::shared_ptr<Frame> frame) {
     frames[id] = std::move(frame);
 }
 
-void GUI::setActiveFrame(const std::string& id, vec2supplier cursorLocator) {
+void GUI::setActiveFrame(const std::string& id, vec2supplier cursorLocator, bool refresh) {
     this->cursorLocator = std::move(cursorLocator);
     if (id.empty()) {
         activeFrame = nullptr;
@@ -372,6 +381,9 @@ void GUI::setActiveFrame(const std::string& id, vec2supplier cursorLocator) {
         return;
     }
     activeFrame = found->second;
+    if (refresh) {
+        refreshActiveFrame();
+    }
 }
 
 std::shared_ptr<gui::Frame> GUI::getActiveFrame() const {
@@ -454,4 +466,21 @@ devtools::Editor& GUI::getEditor() {
 
 Engine& GUI::getEngine() {
     return engine;
+}
+
+bool GUI::hasPopups() const {
+    return !popups.empty();
+}
+
+void GUI::refreshActiveFrame() {
+    if ((activeFrame && activeFrame->getFrameId() != gui::GUI::CORE_MAIN) ||
+        !defaultLock) {
+        return;
+    }
+    bool lockedCursor = menu->hasOpenPage() || hasPopups();
+    setActiveFrame(lockedCursor ? gui::GUI::CORE_MAIN : "", nullptr, false);
+}
+
+void GUI::setDefaultLock(bool defaultLock) {
+    this->defaultLock = defaultLock;
 }

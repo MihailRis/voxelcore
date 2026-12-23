@@ -1,5 +1,23 @@
 # Block properties
 
+## Inheritance
+
+### *parent*
+
+Specifies another block definition to inherit properties from. The value must be a full block id in `pack:block_name` format:
+
+```json
+{
+    "parent": "base:abstract_stairs",
+    "texture": "brick",
+    "rotation": "stairs"
+}
+```
+
+The parent must be loaded before the child. The engine copies the parent's properties, and properties explicitly specified by the child override them. Custom properties and tags follow the same inheritance rules: custom properties missing from the child are taken from the parent, while child values take precedence.
+
+A block can have only one direct parent. Parent chains are allowed; a definition loads properties from its parent, which may itself have a parent.
+
 ## Visual & Audio
 
 ### *texture*
@@ -33,7 +51,7 @@ Block model type from list:
 - "block" - default block model
 - "none" - invisible block (air)
 - "X" - grass model (two crossed sprites)
-- "aabb" - model based of block hitbox (complex hitbox will be combined into one). Examples: pipes, bulbs, panels.
+- "aabb" - model based on block hitbox (complex hitbox will be combined into one). Examples: pipes, bulbs, panels.
 - "custom" - used when specifying custom models via *model-name*
 
 ### *model-name*
@@ -70,6 +88,13 @@ Rotation profile (set of available block rotations and behaviour of placing bloc
 - "pane" - panels, doors, signs
 - "stairs" - "pane" + flipped variants
 - "ladder" - like a "pipe", but on horizontal surfaces it is installed like "pane"
+
+### *uv-lock*
+
+Keeps custom model textures aligned to world axes when the block is rotated,
+so textures of rotated blocks join seamlessly with neighbours.
+Applies to axis-aligned faces of `custom` models with named textures.
+Leave it off for directional textures (doors, arrows, wood). `false` by default.
 
 ### *particles*
 
@@ -112,6 +137,9 @@ Properties available for variance:
 - model-name
 - texture
 - texture-faces
+- hitbox
+- hitboxes
+- particles
 - model-primitives (deprecated)
 
 Variants are managed via `block.set_variant(x, y, z, index)`.
@@ -141,6 +169,26 @@ In this example:
 - Variant 0 = `stairs_middle` (from root)
 - Variant 1 = `stairs_left` (from variants[0])
 - Variant 2 = `stairs_right` (from variants[1])
+
+### Hitbox variants
+
+A variant can override `hitbox` or `hitboxes`. Variants without them inherit the root hitboxes. Collisions, raycasts, block selection and `aabb` models use the hitboxes of the current variant.
+
+```json
+{
+    "model": "aabb",
+    "hitbox": [0.0, 0.0, 0.0, 1.0, 0.5, 1.0],
+    "rotation": "pipe",
+    "state-based": {
+        "bits": 1,
+        "variants": [
+            { "hitbox": [0.0, 0.0, 0.0, 1.0, 1.0, 1.0] }
+        ]
+    }
+}
+```
+
+For extended blocks the variant is taken from the origin segment.
 
 ## Lighting
 
@@ -187,7 +235,7 @@ Block is not a physical obstacle if **false**
 
 ### *hitbox*
 
-An array of 6 numbers describing an offset an size of a block hitbox.
+An array of 6 numbers describing an offset and size of a block hitbox.
 
 The numbers are specified in the range [0.0, 1.0] - i.e. within the block (in the case of an extended block, the hitbox can be larger than one, but must not go beyond the "size" property).
 
@@ -210,7 +258,7 @@ For composite hitboxes, the *hitboxes* property is used - an array of hitboxes, 
 
 ### *grounded*
 
-Is block may only be set on a solid block and destructs on below block destruction.
+Block may only be placed on a solid block and is destroyed when the block below is destroyed.
 
 ### *selectable*
 
@@ -279,7 +327,7 @@ Block fields are declared in the following format:
 In addition to `type` and `length`, the `convert-strategy` parameter determines the value conversion strategy when narrowing the data type.
 
 The parameter takes one of two values:
-- `reset` - a value that does not exists in the new range will be reset to 0
+- `reset` - a value that does not exist in the new range will be reset to 0
 - `clamp` - the value will be reduced to the closest one in the new range
 
 Example: the number 231 when changing the field type from int16 to int8:
@@ -343,11 +391,17 @@ To generate loot, the function `block_loot(block_id: int)` in the `base:util` mo
 
 ## Other properties
 
+### *abstract*
+
+An abstract block is used as a basis for defining blocks of the same type through inheritance (the `parent` property) (example: stairs). 
+As in the case of `hidden=true`, the item for the block is not generated.
+Unlike `hidden`, the property is not inherited.
+
 ### *script-name*
 
 Used to specify block script name (to reuse one script to multiple blocks). Name must not contain `packid:scripts/` and extension. Just name.
 
-### Tick Interval - *tick-interval*
+### *tick-interval*
 
 The interval in ticks (1/20th of a second). A value of 20 results in an on_block_tick call interval of one second.
 
@@ -362,7 +416,7 @@ Adds elements to the end of the list instead of completely overwriting it.
 ## Tags
 
 Tags allow you to designate general properties of blocks. Names should be formatted as `prefix:tag_name`.
-The prefix is ​​optional, but helps avoid unwanted logical collisions. Example:
+The prefix is optional, but helps avoid unwanted logical collisions. Example:
 
 ```json
 {
@@ -383,4 +437,4 @@ Block tags can also be added from other packs using the `your_pack:tags.toml` fi
 "other_prefix:other_tag_name" = [
     # ...
 ]
-``
+```

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "interfaces/Process.hpp"
+#include "io/path.hpp"
 
 #include <memory>
 #include <string>
@@ -26,4 +27,9 @@ public:
 private:
     std::unique_ptr<scripting::IClientProjectScript> clientScript;
     std::unique_ptr<Process> scriptCoroutine;
+    bool startScriptRunning = false;
+    const CoreParameters& params;
+    io::path scriptFile;
+
+    void startScript(const io::path& file);
 };

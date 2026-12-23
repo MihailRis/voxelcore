@@ -88,7 +88,7 @@ private:
 
     std::shared_ptr<VoxelsRenderVolume> prepareVoxelsVolume(const Chunk& chunk);
 
-    void render(const std::shared_ptr<Chunk>& chunk, bool lowPriority);
+    void render(const std::shared_ptr<Chunk>& chunk);
 
     void renderBlocking(const std::shared_ptr<Chunk>& chunk);
 };

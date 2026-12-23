@@ -255,7 +255,11 @@ static int l_pack_request_writeable(lua::State* L) {
     util::replaceAll(str, L"%{0}", util::str2wstr_utf8(packid));
     guiutil::confirm(*engine, str, [packid, handler]() {
         handler({engine->getPaths().createWriteableDevice(packid)});
-        engine->getGUI().getMenu()->reset();
+
+        auto menu = engine->getGUI().getMenu();
+        if (!menu->back()) {
+            menu->reset();
+        }
     });
     return 0;
 }

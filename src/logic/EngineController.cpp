@@ -19,6 +19,7 @@
 #include "graphics/ui/elements/Menu.hpp"
 #include "graphics/ui/gui_util.hpp"
 #include "graphics/ui/GUI.hpp"
+#include "io/util.hpp"
 #include "interfaces/Task.hpp"
 #include "LevelController.hpp"
 #include "objects/Players.hpp"
@@ -50,6 +51,32 @@ void EngineController::deleteWorld(const std::string& name) {
     guiutil::confirm(
         engine,
         langs::get(L"delete-confirm", L"world") + L" (" +
+            util::str2wstr_utf8(folder.string()) + L")",
+        deletion
+    );
+}
+
+void EngineController::deleteWorldContent(
+    const std::string& name, ContentRemovalRequest request, bool loadWorld
+) {
+    io::path folder = engine.getPaths().getWorldFolderByName(name);
+    auto deletion = [this, folder, loadWorld, request=std::move(request)]() {
+        logger.info() << "deleting content from the world";
+        WorldFiles worldFiles(folder);
+        worldFiles.deleteContent(std::move(request));
+        if (loadWorld) {
+            openWorld(folder.name(), true);
+        }
+    };
+
+    if (engine.isHeadless()) {
+        deletion();
+        return;
+    }
+
+    guiutil::confirm(
+        engine,
+        langs::get(L"delete-content-confirm", L"world") + L" (" +
             util::str2wstr_utf8(folder.string()) + L")",
         deletion
     );
@@ -174,20 +201,20 @@ static dv::value create_missing_content_report(
 }
 
 void EngineController::onMissingContent(
+    const std::string& worldName,
     const std::shared_ptr<ContentReport>& report
 ) {
+    auto fullReport = create_missing_content_report(report);
+    fullReport["world"] = worldName;
+
     if (engine.isHeadless()) {
         throw std::runtime_error(
             "missing content: " +
-            util::quote(json::stringify(create_missing_content_report(report), true, "  "))
+            util::quote(json::stringify(std::move(fullReport), true, "  "))
         );
     } else {
         engine.setScreen(std::make_shared<MenuScreen>(engine));
-        menus::show(
-            engine,
-            "reports/missing_content",
-            {create_missing_content_report(report)}
-        );
+        menus::show(engine, "reports/missing_content", {std::move(fullReport)});
     }
 }
 
@@ -222,7 +249,7 @@ static void confirm(
 void EngineController::openWorld(const std::string& name, bool confirmConvert) {
     auto& paths = engine.getPaths();
     auto& debugSettings = engine.getSettings().debug;
-    auto folder = paths.getWorldsFolder() / name;
+    auto folder = paths.getWorldFolderByName(name);
     paths.setCurrentWorldFolder(folder);
 
     auto content = load_world_content(engine, folder);
@@ -234,7 +261,7 @@ void EngineController::openWorld(const std::string& name, bool confirmConvert) {
         return;
     }
     if (report->hasMissingContent()) {
-        onMissingContent(report);
+        onMissingContent(name, report);
         return;
     }
 
@@ -270,10 +297,13 @@ void EngineController::createWorld(
     const std::string& seedstr,
     const std::string& environment
 ) {
+    if (!io::is_valid_name(name)) {
+        throw std::runtime_error("invalid world name " + util::quote(name));
+    }
     uint64_t seed = str2seed(seedstr);
 
     EnginePaths& paths = engine.getPaths();
-    auto folder = paths.getWorldsFolder() / name;
+    auto folder = paths.getWorldFolderByName(name);
 
     call(engine, [this, &paths, folder]() {
         paths.setCurrentWorldFolder(folder);

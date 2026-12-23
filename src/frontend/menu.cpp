@@ -77,17 +77,19 @@ UiDocument* menus::show(
     auto file = engine.getResPaths().find("layouts/" + name + ".xml");
     auto fullname = "core:layouts/" + name;
 
-    auto documentPtr = UiDocument::read(
+    std::shared_ptr<UiDocument> documentPtr = UiDocument::read(
         engine.getGUI(),
-        scripting::get_root_environment(),
+        scripting::create_doc_environment(
+            scripting::get_root_environment(), fullname, true
+        ),
         fullname,
         file,
         "core:layouts/" + name
     );
     auto document = documentPtr.get();
-    engine.getAssets()->store(std::move(documentPtr), fullname);
+    engine.getAssets()->store(documentPtr, fullname);
     scripting::on_ui_open(*document, std::move(args));
-    menu->addPage(name, document->getRoot());
+    menu->addPage(name, document->getRoot(), documentPtr);
     menu->setPage(name);
     return document;
 }
