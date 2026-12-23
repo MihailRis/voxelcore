@@ -82,14 +82,23 @@ static void load_variant(
     root.at("model").get(modelTypeName);
     root.at("model-name").get(model.name);
     if (BlockModelTypeMeta.getItem(modelTypeName, model.type)) {
-        if (model.type == BlockModelType::CUSTOM && model.customRaw == nullptr) {
+        if (model.type == BlockModelType::CUSTOM &&
+            std::get<dv::value>(model.modelSettings) == nullptr) {
             if (root.has("model-primitives")) {
-                model.customRaw = root["model-primitives"];
+                model.modelSettings = root["model-primitives"];
             } else if (model.name.empty()) {
                 throw std::runtime_error(
                     name + ": no 'model-primitives' or 'model-name' found"
                 );
             }
+        } else if (model.type == BlockModelType::LIQUID) {
+            LiquidModelSettings modelSettings {};
+            if (root.has("liquid-model")) {
+                const auto& settings = root["liquid-model"];
+                settings.at("flow-based-uv-dir").get(modelSettings.flowBasedUvDir);
+                settings.at("flow-based-uv-scale").get(modelSettings.flowBasedUvScale);
+            }
+            model.modelSettings = std::move(modelSettings);
         }
     } else if (!modelTypeName.empty()) {
         logger.error() << "unknown model: " << modelTypeName;
