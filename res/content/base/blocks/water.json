@@ -9,6 +9,10 @@
     "replaceable": true,
     "translucent": true,
     "model": "liquid",
+    "liquid-model": {
+        "flow-based-uv-dir": true,
+        "flow-based-uv-scale": true
+    },
     "state-based": {
         "offset": 4,
         "bits": 1,
