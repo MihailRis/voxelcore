@@ -35,6 +35,12 @@ end
 The event is not called when the block is placed with `block.place` or `block.set`.
 
 ```lua
+function on_break(x, y, z, playerid)
+```
+
+Called before block is broken by a player
+
+```lua
 function on_broken(x, y, z, playerid)
 ```
 
