@@ -45,6 +45,7 @@ struct BlockFuncsSet {
     bool onplaced : 1;
     bool canbeplaced : 1;
     bool onbreaking : 1;
+    bool onbreak : 1;
     bool onbroken : 1;
     bool onreplaced : 1;
     bool oninteract : 1;
