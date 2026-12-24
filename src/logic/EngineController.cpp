@@ -297,13 +297,13 @@ void EngineController::createWorld(
     const std::string& seedstr,
     const std::string& environment
 ) {
-    if (!io::is_valid_name(name)) {
+    if (!io::is_valid_name(name) && !name.empty()) {
         throw std::runtime_error("invalid world name " + util::quote(name));
     }
     uint64_t seed = str2seed(seedstr);
 
     EnginePaths& paths = engine.getPaths();
-    auto folder = paths.getWorldFolderByName(name);
+    auto folder = name.empty() ? paths.getWorldsFolder() / name : paths.getWorldFolderByName(name);
 
     call(engine, [this, &paths, folder]() {
         paths.setCurrentWorldFolder(folder);
