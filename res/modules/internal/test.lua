@@ -50,7 +50,6 @@ local _set_key_pressed = test.set_key_pressed
 local _enter_text = test.enter_text
 test.set_button_pressed = nil
 test.set_key_pressed = nil
-test.enter_text = nil
 
 function test.click(node, options)
     options = options or no_options
@@ -58,7 +57,6 @@ function test.click(node, options)
     check_option(options, 'button', types_check_enum, buttons_enum)
     check_option(options, 'timeout', types_check_number)
 
-    local button = buttons_enum[options.button or 'left']
     local timeout = options.timeout or 1000
 
     local tm = time.precise_time()
@@ -74,9 +72,20 @@ function test.click(node, options)
     end
 
     local center_x, center_y = get_node_center(node)
-    _set_button_pressed(button, center_x, center_y, true)
+    test.click_at(center_x, center_y, options)
+end
+
+function test.click_at(x, y, options)
+    options = options or no_options
+
+    check_option(options, 'button', types_check_enum, buttons_enum)
+    check_option(options, 'timeout', types_check_number)
+
+    local button = buttons_enum[options.button or 'left']
+
+    _set_button_pressed(button, x, y, true)
     _tick()
-    _set_button_pressed(button, center_x, center_y, false)
+    _set_button_pressed(button, x, y, false)
     _tick()
 end
 
