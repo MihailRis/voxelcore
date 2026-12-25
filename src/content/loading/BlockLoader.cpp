@@ -92,13 +92,15 @@ static void load_variant(
                 );
             }
         } else if (model.type == BlockModelType::LIQUID) {
-            LiquidModelSettings modelSettings {};
             if (root.has("liquid-model")) {
+                LiquidModelSettings modelSettings {};
                 const auto& settings = root["liquid-model"];
                 settings.at("flow-based-uv-dir").get(modelSettings.flowBasedUvDir);
                 settings.at("flow-based-uv-scale").get(modelSettings.flowBasedUvScale);
+                model.modelSettings = std::move(modelSettings);
+            } else if (!std::holds_alternative<LiquidModelSettings>(model.modelSettings)) {
+                model.modelSettings = LiquidModelSettings {};
             }
-            model.modelSettings = std::move(modelSettings);
         }
     } else if (!modelTypeName.empty()) {
         logger.error() << "unknown model: " << modelTypeName;

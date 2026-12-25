@@ -9,16 +9,16 @@
     "replaceable": true,
     "translucent": true,
     "model": "liquid",
-    "liquid-model": {
-        "flow-based-uv-dir": true,
-        "flow-based-uv-scale": true
-    },
     "state-based": {
         "offset": 4,
         "bits": 1,
         "variants": [
             {
                 "texture": "flow_water",
+                "liquid-model": {
+                    "flow-based-uv-dir": true,
+                    "flow-based-uv-scale": true
+                },
                 "particles": {
                     "lifetime": 0.3,
                     "spawn_interval": 1.0,
