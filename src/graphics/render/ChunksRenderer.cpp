@@ -137,7 +137,6 @@ void ChunksRenderer::renderBlocking(const std::shared_ptr<Chunk>& chunk) {
 void ChunksRenderer::render(const std::shared_ptr<Chunk>& chunk) {
     glm::ivec2 key(chunk->x, chunk->z);
     if (inwork.find(key) != inwork.end() ||
-        inwork.size() >= threadPool.getWorkersCount() ||
         enqueuedInFrame >= MAX_CHUNKS_ENQUEUED_IN_FRAME) {
         return;
     }
