@@ -146,6 +146,7 @@ Properties available for variance:
 - hitbox
 - hitboxes
 - particles
+- emission
 - model-primitives (deprecated)
 
 Variants are managed via `block.set_variant(x, y, z, index)`.
