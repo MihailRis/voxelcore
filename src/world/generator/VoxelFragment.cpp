@@ -197,7 +197,7 @@ void VoxelFragment::place(
                     );
                     if (lighting) {
                         const auto& def = defs.require(structVoxel.id);
-                        lighting->onBlockSet(sx, sy, sz, def.rt.id);
+                        lighting->onBlockSet(sx, sy, sz, def.rt.id, structVoxel.state);
                     }
                 }
             }

@@ -29,7 +29,6 @@ std::unique_ptr<Content> ContentBuilder::build() {
 
         // Generating runtime info
         def.rt.id = blockDefsIndices.size();
-        def.rt.emissive = *reinterpret_cast<uint32_t*>(def.emission);
         for (const auto& tag : def.tags) {
             def.rt.tags.insert(tags.add(tag));
         }
@@ -39,7 +38,7 @@ std::unique_ptr<Content> ContentBuilder::build() {
                    variant.culling == CullingMode::OPTIONAL;
         };
 
-        auto prepareHitboxes = [&def](Variant& variant) {
+        auto prepareHitboxes = [](Block& def, Variant& variant) {
             if (def.rotatable) {
                 for (uint i = 0; i < BlockRotProfile::MAX_COUNT; i++) {
                     auto& rotated = variant.rt.hitboxes[i];
@@ -62,19 +61,27 @@ std::unique_ptr<Content> ContentBuilder::build() {
                    glm::i8vec3(variant.hitboxes[0].size() + EPSILON) == def.size;
         };
 
+        auto prepareVariant = [&](Block& def, Variant& variant) {
+            prepareHitboxes(def, variant);
+            variant.rt.solid = isSolid(variant) || def.explictlySolid;
+            variant.rt.emissive = variant.emissionPacked() != 0;
+            def.rt.emissive = def.rt.emissive || variant.rt.emissive;
+            return isFullHitbox(variant);
+        };
+
         bool fullHitboxes;
         if (def.variants) {
             fullHitboxes = true;
+            def.rt.emissive = false;
             for (auto& variant : def.variants->variants) {
-                variant.rt.solid = isSolid(variant) || def.explictlySolid;
-                prepareHitboxes(variant);
-                fullHitboxes = fullHitboxes && isFullHitbox(variant);
+                if (!prepareVariant(def, variant)) {
+                    fullHitboxes = false;
+                }
             }
             def.defaults = def.variants->variants.at(0);
         } else {
-            def.defaults.rt.solid = isSolid(def.defaults) || def.explictlySolid;
-            prepareHitboxes(def.defaults);
-            fullHitboxes = isFullHitbox(def.defaults);
+            fullHitboxes = prepareVariant(def, def.defaults);
+            def.rt.emissive = def.defaults.rt.emissive;
         }
         def.rt.solid = def.defaults.rt.solid && def.obstacle && fullHitboxes;
         def.rt.extended = def.size.x > 1 || def.size.y > 1 || def.size.z > 1;

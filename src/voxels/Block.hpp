@@ -201,11 +201,25 @@ struct Variant {
     /// @brief Block particles emitter preset
     std::shared_ptr<const ParticlesPreset> particles;
 
+    /// @brief Light emission R, G, B, S (sky lights: sun, moon, radioactive
+    /// clouds)
+    uint8_t emission[4] {0, 0, 0, 0};
+
+    /// @brief packs emission into an uint32_t for comparison
+    uint32_t emissionPacked() const {
+        return static_cast<uint32_t>(emission[0]) |
+               static_cast<uint32_t>(emission[1]) << 8 |
+               static_cast<uint32_t>(emission[2]) << 16 |
+               static_cast<uint32_t>(emission[3]) << 24;
+    }
+
     struct {
         /// @brief is the block completely opaque for render
         bool solid = true;
         /// @brief set of hitboxes sets with all coord-systems precalculated
         std::vector<AABB> hitboxes[BlockRotProfile::MAX_COUNT];
+        /// @brief does the variant emit any light
+        bool emissive = false;
     } rt;
 };
 
@@ -230,10 +244,6 @@ public:
 
     /// @brief id of used BlockMaterial, may specify non-existing material
     std::string material;
-
-    /// @brief Light emission R, G, B, S (sky lights: sun, moon, radioactive
-    /// clouds)
-    uint8_t emission[4] {0, 0, 0, 0};
 
     glm::i8vec3 size {1, 1, 1};
 
