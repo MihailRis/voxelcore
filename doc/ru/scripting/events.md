@@ -45,6 +45,12 @@ end
 Событие не вызывается при установке блока через `block.place` и `block.set`.
 
 ```lua
+function on_break(x, y, z, playerid)
+```
+
+Вызывается перед разрушением блока игроком
+
+```lua
 function on_broken(x, y, z, playerid)
 ```
 
