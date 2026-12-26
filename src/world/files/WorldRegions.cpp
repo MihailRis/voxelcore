@@ -12,6 +12,7 @@
 #include "items/Inventory.hpp"
 #include "maths/voxmaths.hpp"
 #include "util/data_io.hpp"
+#include "voxels/compressed_chunks.hpp"
 
 #define REGION_FORMAT_MAGIC ".VOXREG"
 
@@ -213,6 +214,33 @@ void WorldRegions::put(Chunk* chunk, std::vector<ubyte> entitiesData) {
             bytes.release(),
             bytes.size());
     }
+}
+
+bool WorldRegions::getCompressedChunk(
+    int x, int z, std::vector<ubyte>& output
+) {
+    uint32_t voxelSize;
+    uint32_t voxelSrcSize;
+    auto& voxels = layers[REGION_LAYER_VOXELS];
+    const auto* voxelData = voxels.getData(x, z, voxelSize, voxelSrcSize);
+    if (voxelData == nullptr) {
+        output.clear();
+        return false;
+    }
+    assert(voxelSrcSize == CHUNK_DATA_LEN);
+    assert(voxels.compression == compression::Method::EXTRLE16);
+
+    uint32_t metadataSize = 0;
+    uint32_t metadataSrcSize = 0;
+    auto& metadata = layers[REGION_LAYER_BLOCKS_DATA];
+    const auto* metadataData =
+        metadata.getData(x, z, metadataSize, metadataSrcSize);
+    assert(metadata.compression == compression::Method::NONE);
+
+    compressed_chunks::encodeExtrle16(
+        voxelData, voxelSize, metadataData, metadataSize, output
+    );
+    return true;
 }
 
 bool WorldRegions::getVoxels(int x, int z, ubyte* dst) {
