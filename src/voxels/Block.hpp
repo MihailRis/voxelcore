@@ -1,10 +1,12 @@
 #pragma once
 
 #include <glm/glm.hpp>
+#include <memory>
 #include <string>
 #include <vector>
 #include <array>
 #include <set>
+#include <variant>
 
 #include "data/dv.hpp"
 #include "maths/UVRegion.hpp"
@@ -36,7 +38,7 @@ inline constexpr uint BLOCK_AABB_GRID = 16;
 
 inline constexpr size_t MAX_USER_BLOCK_FIELDS_SIZE = 240;
 
-inline constexpr int BLOCK_MAX_VARIANTS = 16;
+inline constexpr int BLOCK_MAX_VARIANTS = 64;
 
 struct BlockFuncsSet {
     bool init : 1;
@@ -44,6 +46,7 @@ struct BlockFuncsSet {
     bool onplaced : 1;
     bool canbeplaced : 1;
     bool onbreaking : 1;
+    bool onbreak : 1;
     bool onbroken : 1;
     bool onreplaced : 1;
     bool oninteract : 1;
@@ -111,17 +114,26 @@ enum class BlockModelType {
     /// @brief box shape sized as block hitbox
     AABB,
     /// @brief custom model defined in json
-    CUSTOM
+    CUSTOM,
+    /// @brief liquid
+    LIQUID,
+};
+
+struct LiquidModelSettings {
+    bool flowBasedUvDir = false;
+    bool flowBasedUvScale = false;
 };
 
 struct BlockModel {
     BlockModelType type = BlockModelType::BLOCK;
-    
-    /// @brief Custom model raw data
-    dv::value customRaw = nullptr;
 
     /// @brief Custom model name (generated or an asset)
     std::string name = "";
+
+    std::variant<
+        dv::value,
+        LiquidModelSettings
+    > modelSettings;
 };
 
 VC_ENUM_METADATA(BlockModelType)
@@ -130,6 +142,7 @@ VC_ENUM_METADATA(BlockModelType)
     {"X", BlockModelType::XSPRITE},
     {"aabb", BlockModelType::AABB},
     {"custom", BlockModelType::CUSTOM},
+    {"liquid", BlockModelType::LIQUID},
 VC_ENUM_END
 
 enum class CullingMode : uint8_t {
@@ -185,6 +198,8 @@ struct Variant {
     uint8_t drawGroup = 0;
     /// @brief Set of block physical hitboxes
     std::vector<AABB> hitboxes {AABB()};
+    /// @brief Block particles emitter preset
+    std::shared_ptr<const ParticlesPreset> particles;
 
     struct {
         /// @brief is the block completely opaque for render
@@ -198,7 +213,7 @@ struct Variants {
     uint8_t offset;
     uint8_t mask;
     /// First variant is copy of Block::defaults
-    util::stack_vector<Variant, BLOCK_MAX_VARIANTS> variants {};
+    std::vector<Variant> variants;
 };
 
 /// @brief Block properties definition
@@ -236,6 +251,9 @@ public:
 
     /// @brief Is the block a physical obstacle
     bool obstacle = true;
+
+    /// @brief Physical density (non-obstacle blocks)
+    float density = 0.0f;
 
     /// @brief Can the block be selected
     bool selectable = true;
@@ -300,8 +318,6 @@ public:
     uint tickInterval = 1;
 
     std::unique_ptr<data::StructLayout> dataStruct;
-
-    std::unique_ptr<ParticlesPreset> particles;
 
     std::unique_ptr<Variants> variants;
 

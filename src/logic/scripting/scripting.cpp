@@ -461,7 +461,7 @@ static bool on_block_common(
         return 5;
     };
     for (auto& [packid, pack] : content->getPacks()) {
-        if (pack->worldfuncsset.*worldfunc) {
+        if (worldfunc != nullptr && pack->worldfuncsset.*worldfunc) {
             lua::emit_event(
                 lua::get_main_state(), packid + ":.block" + suffix, args
             );
@@ -516,6 +516,14 @@ void scripting::on_block_broken(
 ) {
     on_block_common<&WorldFuncsSet::onblockbroken>(
         "broken", block.rt.funcsset.onbroken, player, block, pos
+    );
+}
+
+void scripting::on_block_break(
+    Player* player, const Block& block, const glm::ivec3& pos
+) {
+    on_block_common<nullptr>(
+        "break", block.rt.funcsset.onbreak, player, block, pos
     );
 }
 
@@ -751,6 +759,7 @@ void scripting::load_content_script(
         register_event(env, "on_random_update", prefix + ".randupdate");
     funcsset.onbreaking =
         register_event(env, "on_breaking", prefix + ".breaking");
+    funcsset.onbreak = register_event(env, "on_break", prefix + ".break");
     funcsset.onbroken = register_event(env, "on_broken", prefix + ".broken");
     funcsset.onplaced = register_event(env, "on_placed", prefix + ".placed");
     funcsset.canbeplaced =

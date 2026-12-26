@@ -104,6 +104,9 @@ namespace scripting {
     void on_block_breaking(
         Player* player, const Block& block, const glm::ivec3& pos
     );
+    void on_block_break(
+        Player* player, const Block& block, const glm::ivec3& pos
+    );
     void on_block_broken(
         Player* player, const Block& block, const glm::ivec3& pos
     );

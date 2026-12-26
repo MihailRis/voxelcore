@@ -82,13 +82,24 @@ static void load_variant(
     root.at("model").get(modelTypeName);
     root.at("model-name").get(model.name);
     if (BlockModelTypeMeta.getItem(modelTypeName, model.type)) {
-        if (model.type == BlockModelType::CUSTOM && model.customRaw == nullptr) {
+        if (model.type == BlockModelType::CUSTOM &&
+            std::get<dv::value>(model.modelSettings) == nullptr) {
             if (root.has("model-primitives")) {
-                model.customRaw = root["model-primitives"];
+                model.modelSettings = root["model-primitives"];
             } else if (model.name.empty()) {
                 throw std::runtime_error(
                     name + ": no 'model-primitives' or 'model-name' found"
                 );
+            }
+        } else if (model.type == BlockModelType::LIQUID) {
+            if (root.has("liquid-model")) {
+                LiquidModelSettings modelSettings {};
+                const auto& settings = root["liquid-model"];
+                settings.at("flow-based-uv-dir").get(modelSettings.flowBasedUvDir);
+                settings.at("flow-based-uv-scale").get(modelSettings.flowBasedUvScale);
+                model.modelSettings = std::move(modelSettings);
+            } else if (!std::holds_alternative<LiquidModelSettings>(model.modelSettings)) {
+                model.modelSettings = LiquidModelSettings {};
             }
         }
     } else if (!modelTypeName.empty()) {
@@ -111,6 +122,12 @@ static void load_variant(
         }
     } else if (auto found = root.at("hitbox")) {
         variant.hitboxes = {load_hitbox(*found)};
+    }
+
+    if (root.has("particles")) {
+        auto particles = std::make_shared<ParticlesPreset>();
+        particles->deserialize(root["particles"]);
+        variant.particles = std::move(particles);
     }
 }
 
@@ -144,20 +161,30 @@ template<> void ContentUnitLoader<Block>::loadUnit(
             int bitsCount = 4;
             stateBased.at("offset").get(offset);
             stateBased.at("bits").get(bitsCount);
+            
             if (offset < 0 || bitsCount <= 0 || offset + bitsCount > 8) {
                 throw std::runtime_error("invalid state-based bits configuration");
             }
 
+            const size_t variantsCount = (1ULL << bitsCount);
+
+            if (variants.size() >= variantsCount) {
+                throw std::runtime_error("too many variants for specified bits: " + name);
+            }
+            
             def.variants = std::make_unique<Variants>();
             def.variants->offset = offset;
-            def.variants->mask = (1ULL << bitsCount) - 1;
+            def.variants->mask = variantsCount - 1;
+            
+            def.variants->variants.reserve(variantsCount);
             def.variants->variants.push_back(def.defaults);
+            
             for (int i = 0; i < variants.size(); i++) {
                 Variant variant = def.defaults;
                 load_variant(variant, variants[i], name);
                 def.variants->variants.push_back(variant);
             }
-            while (def.variants->variants.size() < BLOCK_MAX_VARIANTS) {
+            while (def.variants->variants.size() < variantsCount) {
                 def.variants->variants.push_back(def.defaults);
             }
         }
@@ -250,6 +277,7 @@ template<> void ContentUnitLoader<Block>::loadUnit(
 
     // primitive properties
     root.at("obstacle").get(def.obstacle);
+    root.at("density").get(def.density);
     root.at("replaceable").get(def.replaceable);
     root.at("light-passing").get(def.lightPassing);
     root.at("sky-light-passing").get(def.skyLightPassing);
@@ -276,11 +304,6 @@ template<> void ContentUnitLoader<Block>::loadUnit(
         def.dataStruct->deserialize(root["fields"]);
 
         perform_user_block_fields(def.name, *def.dataStruct);
-    }
-
-    if (root.has("particles")) {
-        def.particles = std::make_unique<ParticlesPreset>();
-        def.particles->deserialize(root["particles"]);
     }
 
     if (def.tickInterval == 0) {
