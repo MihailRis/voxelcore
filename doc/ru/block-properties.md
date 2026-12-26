@@ -129,6 +129,7 @@
 - hitbox
 - hitboxes
 - particles
+- emission
 - model-primitives (устарело)
 
 Управление состоянием производится через `block.set_variant(x, y, z, index)`.

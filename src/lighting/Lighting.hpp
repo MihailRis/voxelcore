@@ -1,6 +1,7 @@
 #pragma once
 
 #include "typedefs.hpp"
+#include "voxels/voxel.hpp"
 
 class ContentIndices;
 class Chunk;
@@ -21,7 +22,7 @@ public:
     void clear();
     void buildSkyLight(int cx, int cz);
     void onChunkLoaded(int cx, int cz, bool expand);
-    void onBlockSet(int x, int y, int z, blockid_t id);
+    void onBlockSet(int x, int y, int z, blockid_t id, blockstate state = {});
 
     static void prebuildSkyLight(Chunk& chunk, const ContentIndices& indices);
 };

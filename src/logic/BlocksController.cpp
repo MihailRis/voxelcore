@@ -99,7 +99,7 @@ void BlocksController::placeBlock(
     );
     blocks_agent::set(chunks, x, y, z, def.rt.id, state);
     if (lighting) {
-        lighting->onBlockSet(x, y, z, def.rt.id);
+        lighting->onBlockSet(x, y, z, def.rt.id, state);
     }
     scripting::on_block_placed(player, def, glm::ivec3(x, y, z));
     if (def.rt.extended) {
