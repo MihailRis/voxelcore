@@ -303,7 +303,7 @@ void ContentLoader::loadContent(const dv::value& root) {
             item.scriptFile = def.name + BLOCK_ITEM_SUFFIX + ".lua";
     
             for (uint j = 0; j < 4; j++) {
-                item.emission[j] = def.emission[j];
+                item.emission[j] = def.defaults.emission[j];
             }
         }
     }).loadDefs(root);

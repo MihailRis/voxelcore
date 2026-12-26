@@ -18,6 +18,18 @@ using namespace data;
 
 static debug::Logger logger("block-content-loader");
 
+static void load_emission(
+    Variant& variant, const dv::value& emissionarr, const std::string& name
+) {
+    for (size_t i = 0; i < emissionarr.size() && i < 4; i++) {
+        variant.emission[i] = glm::clamp(
+            emissionarr[i].asInteger(),
+            static_cast<integer_t>(0),
+            static_cast<integer_t>(15)
+        );
+    }
+}
+
 static void perform_user_block_fields(
     const std::string& blockName, StructLayout& layout
 ) {
@@ -129,6 +141,9 @@ static void load_variant(
         particles->deserialize(root["particles"]);
         variant.particles = std::move(particles);
     }
+    if (auto emission = root.at("emission")) {
+        load_emission(variant, *emission, name);
+    }
 }
 
 template<> void ContentUnitLoader<Block>::loadUnit(
@@ -215,18 +230,6 @@ template<> void ContentUnitLoader<Block>::loadUnit(
     } else if (profile != "none") {
         logger.error() << "unknown rotation profile " << profile;
         def.rotatable = false;
-    }
-
-    // block light emission [r, g, b] where r,g,b in range [0..15]
-    if (auto found = root.at("emission")) {
-        const auto& emissionarr = *found;
-        for (size_t i = 0; i < 3; i++) {
-            def.emission[i] = glm::clamp(
-                emissionarr[i].asInteger(),
-                static_cast<integer_t>(0),
-                static_cast<integer_t>(15)
-            );
-        }
     }
 
     // block size

@@ -96,7 +96,8 @@ void LightSolver::solve(Chunk* prevailingChunk) {
                 voxel* vox = chunks.get(x, y, z);
                 if (vox && vox->id != 0) {
                     const Block* block = blockDefs[vox->id];
-                    if (uint8_t emission = block->emission[channel]) {
+                    const auto& variant = block->getVariantByBits(vox->state.userbits);
+                    if (uint8_t emission = variant.emission[channel]) {
                         addqueue.push(lightentry {x, y, z, emission});
                         lightmap.set(lx, y, lz, channel, emission);
                     }

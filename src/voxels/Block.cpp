@@ -142,7 +142,6 @@ void Block::cloneTo(Block& dst) {
         dst.variants = std::make_unique<Variants>(*variants);
     }
     dst.material = material;
-    std::copy(&emission[0], &emission[3], dst.emission);
     dst.size = size;
     dst.lightPassing = lightPassing;
     dst.skyLightPassing = skyLightPassing;

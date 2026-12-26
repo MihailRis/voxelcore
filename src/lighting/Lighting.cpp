@@ -125,10 +125,11 @@ void Lighting::onChunkLoaded(int cx, int cz, bool expand) {
                 const Block* block = blockDefs[vox.id];
                 int gx = x + cx * CHUNK_W;
                 int gz = z + cz * CHUNK_D;
-                if (block->rt.emissive){
-                    solverR.add(gx,y,gz,block->emission[0]);
-                    solverG.add(gx,y,gz,block->emission[1]);
-                    solverB.add(gx,y,gz,block->emission[2]);
+                const auto& variant = block->getVariantByBits(vox.state.userbits);
+                if (variant.rt.emissive){
+                    solverR.add(gx,y,gz,variant.emission[0]);
+                    solverG.add(gx,y,gz,variant.emission[1]);
+                    solverB.add(gx,y,gz,variant.emission[2]);
                 }
             }
         }
@@ -172,7 +173,7 @@ void Lighting::onChunkLoaded(int cx, int cz, bool expand) {
     solverS.solve(chunk);
 }
 
-void Lighting::onBlockSet(int x, int y, int z, blockid_t id){
+void Lighting::onBlockSet(int x, int y, int z, blockid_t id, blockstate state){
     const auto& block = indices.blocks.require(id);
 
     auto chunk = chunks.getChunkByVoxel(glm::ivec3{x, y, z});
@@ -228,14 +229,18 @@ void Lighting::onBlockSet(int x, int y, int z, blockid_t id){
         solverS->add(lx, ly, lz);
     }
 
-    if (block.emission[0]) {
-        solverR->add(x, y, z, block.emission[0]);
-    }
-    if (block.emission[1]) {
-        solverG->add(x, y, z, block.emission[1]);
-    }
-    if (block.emission[2]) {
-        solverB->add(x, y, z, block.emission[2]);
+    if (block.rt.emissive) {
+        const auto& variant = block.getVariantByBits(state.userbits);
+
+        if (variant.emission[0]) {
+            solverR->add(x, y, z, variant.emission[0]);
+        }
+        if (variant.emission[1]) {
+            solverG->add(x, y, z, variant.emission[1]);
+        }
+        if (variant.emission[2]) {
+            solverB->add(x, y, z, variant.emission[2]);
+        }
     }
     solverR->solve(chunk);
     solverG->solve(chunk);

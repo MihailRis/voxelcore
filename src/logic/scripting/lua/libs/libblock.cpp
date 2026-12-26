@@ -128,7 +128,7 @@ static int l_set(lua::State* L) {
     }
     if (chunksController->lighting) {
         Lighting& lighting = *chunksController->lighting;
-        lighting.onBlockSet(x, y, z, id);
+        lighting.onBlockSet(x, y, z, id, int2blockstate(state));
     }
     if (!noupdate) {
         blocks->updateSides(x, y, z);
@@ -377,13 +377,27 @@ static int l_set_variant(lua::State* L) {
             }
         }
     }
-    vox->state.userbits = (vox->state.userbits & (~mask)) | value;
+    auto prevBits = vox->state.userbits;
+    vox->state.userbits = (prevBits & (~mask)) | value;
     chunk->setModifiedAndUnsaved();
+
+    if (prevBits == vox->state.userbits) {
+        return 0;
+    }
+    auto prevEmission = def.getVariantByBits(prevBits).emissionPacked();
+    auto newEmission = def.getVariantByBits(vox->state.userbits).emissionPacked();
+    if (prevEmission == newEmission) {
+        return 0;
+    }
+    auto chunksController = controller->getChunksController();
+    if (chunksController != nullptr && chunksController->lighting) {
+        chunksController->lighting->onBlockSet(x, y, z, vox->id, vox->state);
+    }
     return 0;
 }
 
 static int l_is_replaceable_at(lua::State* L) {
-    auto& level = require_level();
+    const auto& level = require_level();
     auto x = lua::tointeger(L, 1);
     auto y = lua::tointeger(L, 2);
     auto z = lua::tointeger(L, 3);
