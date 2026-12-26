@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <unordered_map>
+#include <vector>
 
 class Content;
 class Assets;
@@ -28,11 +29,10 @@ public:
     );
     ~ContentGfxCache();
 
-    static inline size_t getRegionIndex(
+    inline size_t getRegionIndex(
         blockid_t id, uint8_t variant, int side, bool opaque
-    ) {
-        return ((id * GFXC_SIDES + side) * GFXC_MAX_VARIANTS + variant) * 2 +
-               opaque;
+    ) const {
+        return (offsets[id] + 2 * (GFXC_SIDES * variant + side) + opaque);
     }
 
     inline const UVRegion& getRegion(
@@ -57,10 +57,13 @@ private:
     // array of block sides uv regions (6 per block)
     std::unique_ptr<UVRegion[]> sideregions;
     std::unordered_map<uint64_t, model::Model> models;
+
+    // array of block-start indexes
+    std::vector<size_t> offsets;
     
     static inline uint64_t modelKey(
         blockid_t id, uint8_t variant, uint8_t rotation = 0
-    ) {
+    )  {
         return (uint64_t(id) << 16) | (uint64_t(rotation & 0xFF) << 8) |
                uint64_t(variant & 0xFF);
     }
