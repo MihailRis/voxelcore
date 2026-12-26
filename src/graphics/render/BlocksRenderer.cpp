@@ -470,8 +470,9 @@ void BlocksRenderer::liquidFace(
         }
     }
     if (settings.flowBasedUvScale) {
-        float factor =
-            (1.0f - glm::max(glm::abs(flow.x), glm::abs(flow.y))) * 0.7f;
+        float factor = glm::abs(
+            (1.0f - glm::max(glm::abs(flow.x), glm::abs(flow.y))) * 0.7f
+        );
         vs[0] = glm::mix(vs[0], vs[2], factor);
         vs[1] = glm::mix(vs[1], vs[3], factor);
     }
