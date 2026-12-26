@@ -2,6 +2,7 @@
 
 #include "typedefs.hpp"
 
+#include "voxels/Block.hpp"
 #include "maths/UVRegion.hpp"
 #include "graphics/commons/Model.hpp"
 
@@ -17,7 +18,7 @@ struct Variant;
 struct GraphicsSettings;
 
 class ContentGfxCache {
-    static constexpr int GFXC_MAX_VARIANTS = 16;
+    static constexpr int GFXC_MAX_VARIANTS = BLOCK_MAX_VARIANTS;
     static constexpr int GFXC_SIDES = 6;
 public:
     ContentGfxCache(
