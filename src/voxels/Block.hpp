@@ -198,7 +198,7 @@ struct Variants {
     uint8_t offset;
     uint8_t mask;
     /// First variant is copy of Block::defaults
-    util::stack_vector<Variant, BLOCK_MAX_VARIANTS> variants {};
+    std::vector<Variant> variants;
 };
 
 /// @brief Block properties definition
