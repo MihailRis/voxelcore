@@ -6,6 +6,7 @@
 #include <vector>
 #include <array>
 #include <set>
+#include <variant>
 
 #include "data/dv.hpp"
 #include "maths/UVRegion.hpp"
@@ -118,14 +119,21 @@ enum class BlockModelType {
     LIQUID,
 };
 
+struct LiquidModelSettings {
+    bool flowBasedUvDir = false;
+    bool flowBasedUvScale = false;
+};
+
 struct BlockModel {
     BlockModelType type = BlockModelType::BLOCK;
-    
-    /// @brief Custom model raw data
-    dv::value customRaw = nullptr;
 
     /// @brief Custom model name (generated or an asset)
     std::string name = "";
+
+    std::variant<
+        dv::value,
+        LiquidModelSettings
+    > modelSettings;
 };
 
 VC_ENUM_METADATA(BlockModelType)

@@ -163,7 +163,7 @@ private:
         const UVRegion& region,
         bool lights,
         bool ao,
-        bool flowUv
+        const LiquidModelSettings& settings
     );
     const voxel* pickLocal(const glm::ivec3& pos) const;
     bool isSameLiquid(const glm::ivec3& pos, const Block& def) const;

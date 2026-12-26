@@ -84,38 +84,40 @@ void ModelsGenerator::prepareModel(
     Assets& assets, const Block& def, Variant& variant, uint8_t variantId
 ) {
     BlockModel& blockModel = variant.model;
-    if (blockModel.type == BlockModelType::CUSTOM) {
-        std::string modelName = def.name + ".model" + (variantId == 0 ? "" : "$" + std::to_string(variantId));
-        if (blockModel.name.empty()) {
-            assets.store(
-                std::make_unique<model::Model>(
-                    loadCustomBlockModel(
-                        blockModel.customRaw, assets, !def.shadeless
-                    )
-                ),
-                modelName
-            );
-            blockModel.name = modelName;
-        } else {
-            auto srcModel = assets.get<model::Model>(blockModel.name);
-            if (srcModel) {
-                bool defaultAssigned = variant.textureFaces[0] != TEXTURE_NOTFOUND;
-                auto model = std::make_unique<model::Model>(*srcModel);
-                for (auto& mesh : model->meshes) {
-                    if (mesh.texture.length() && mesh.texture[0] == '$') {
-                        int index = std::stoll(mesh.texture.substr(1));
-                        mesh.texture = "blocks:" + variant.textureFaces[index];
-                    } else if (!defaultAssigned && !mesh.texture.empty()) {
-                        size_t sepPos = mesh.texture.find(':');
-                        if (sepPos == std::string::npos)
-                            continue;
-                        variant.textureFaces[0] = mesh.texture.substr(sepPos + 1);
-                        defaultAssigned = true;
-                    }
+    if (blockModel.type != BlockModelType::CUSTOM) {
+        return;
+    }
+    std::string modelName =
+        def.name + ".model" +
+        (variantId == 0 ? "" : "$" + std::to_string(variantId));
+    if (blockModel.name.empty()) {
+        assets.store(
+            std::make_unique<model::Model>(loadCustomBlockModel(
+                std::get<dv::value>(blockModel.modelSettings),
+                assets,
+                !def.shadeless
+            )),
+            modelName
+        );
+        blockModel.name = modelName;
+    } else {
+        auto srcModel = assets.get<model::Model>(blockModel.name);
+        if (srcModel) {
+            bool defaultAssigned = variant.textureFaces[0] != TEXTURE_NOTFOUND;
+            auto model = std::make_unique<model::Model>(*srcModel);
+            for (auto& mesh : model->meshes) {
+                if (mesh.texture.length() && mesh.texture[0] == '$') {
+                    int index = std::stoll(mesh.texture.substr(1));
+                    mesh.texture = "blocks:" + variant.textureFaces[index];
+                } else if (!defaultAssigned && !mesh.texture.empty()) {
+                    size_t sepPos = mesh.texture.find(':');
+                    if (sepPos == std::string::npos) continue;
+                    variant.textureFaces[0] = mesh.texture.substr(sepPos + 1);
+                    defaultAssigned = true;
                 }
-                blockModel.name = modelName;
-                assets.store(std::move(model), blockModel.name);
             }
+            blockModel.name = modelName;
+            assets.store(std::move(model), blockModel.name);
         }
     }
 }

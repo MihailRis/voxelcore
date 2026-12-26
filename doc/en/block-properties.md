@@ -52,6 +52,7 @@ Block model type from list:
 - "none" - invisible block (air)
 - "X" - grass model (two crossed sprites)
 - "aabb" - model based on block hitbox (complex hitbox will be combined into one). Examples: pipes, bulbs, panels.
+- "liquid" - liquid. The level is determined as `(16 - x) / 16`, where x is the first 4 user bits.
 - "custom" - used when specifying custom models via *model-name*
 
 ### *model-name*
@@ -63,6 +64,11 @@ The property specifies the model name without `entry_point:models/` nor extensio
 > [!WARNING]
 > Textures (materials) used in the model must be in the `blocks` atlas and specified in the *atlas-texture* format:
 > `blocks:texture_name`
+
+### *liquid* model settings - *liquid-model*
+
+- `flow-based-uv-dir` - align UV coordinates with the flow direction. (true/false).
+- `flow-based-uv-scale` - scale UV coordinates based on the slope of the side. (true/false).
 
 ### *draw-group*
 
