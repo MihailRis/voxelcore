@@ -171,14 +171,28 @@ void ContentGfxCache::refresh(const Block& def, const Atlas& atlas) {
 
 void ContentGfxCache::refresh() {
     auto indices = content.getIndices();
-    size_t size = indices->blocks.count() * GFXC_SIDES * GFXC_MAX_VARIANTS * 2;
+    const auto& blocks = indices->blocks.getIterable();
+
+    offsets.resize(blocks.size());
+
+    size_t size = 0;
+
+    for (size_t i = 0; i < blocks.size(); i++) {
+        const auto& def = *blocks[i];
+
+        size_t variants = def.variants
+            ? def.variants->variants.size()
+            : 1;
+
+        offsets[i] = size;
+        size += GFXC_SIDES * variants * 2;
+    }
 
     logger.info() << "uv cache size is " << (sizeof(UVRegion) * size) << " B";
 
     sideregions = std::make_unique<UVRegion[]>(size);
     const auto& atlas = assets.require<Atlas>("blocks");
 
-    const auto& blocks = indices->blocks.getIterable();
     for (blockid_t i = 0; i < blocks.size(); i++) {
         refresh(*blocks[i], atlas);
     }

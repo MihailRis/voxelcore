@@ -37,7 +37,7 @@ inline constexpr uint BLOCK_AABB_GRID = 16;
 
 inline constexpr size_t MAX_USER_BLOCK_FIELDS_SIZE = 240;
 
-inline constexpr int BLOCK_MAX_VARIANTS = 16;
+inline constexpr int BLOCK_MAX_VARIANTS = 64;
 
 struct BlockFuncsSet {
     bool init : 1;
@@ -204,7 +204,7 @@ struct Variants {
     uint8_t offset;
     uint8_t mask;
     /// First variant is copy of Block::defaults
-    util::stack_vector<Variant, BLOCK_MAX_VARIANTS> variants {};
+    std::vector<Variant> variants;
 };
 
 /// @brief Block properties definition

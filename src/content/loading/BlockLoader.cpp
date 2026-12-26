@@ -150,20 +150,30 @@ template<> void ContentUnitLoader<Block>::loadUnit(
             int bitsCount = 4;
             stateBased.at("offset").get(offset);
             stateBased.at("bits").get(bitsCount);
+            
             if (offset < 0 || bitsCount <= 0 || offset + bitsCount > 8) {
                 throw std::runtime_error("invalid state-based bits configuration");
             }
 
+            const size_t variantsCount = (1ULL << bitsCount);
+
+            if (variants.size() >= variantsCount) {
+                throw std::runtime_error("too many variants for specified bits: " + name);
+            }
+            
             def.variants = std::make_unique<Variants>();
             def.variants->offset = offset;
-            def.variants->mask = (1ULL << bitsCount) - 1;
+            def.variants->mask = variantsCount - 1;
+            
+            def.variants->variants.reserve(variantsCount);
             def.variants->variants.push_back(def.defaults);
+            
             for (int i = 0; i < variants.size(); i++) {
                 Variant variant = def.defaults;
                 load_variant(variant, variants[i], name);
                 def.variants->variants.push_back(variant);
             }
-            while (def.variants->variants.size() < BLOCK_MAX_VARIANTS) {
+            while (def.variants->variants.size() < variantsCount) {
                 def.variants->variants.push_back(def.defaults);
             }
         }
