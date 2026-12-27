@@ -10,6 +10,7 @@
 #include "lighting/Lighting.hpp"
 #include "maths/voxmaths.hpp"
 #include "objects/Player.hpp"
+#include "objects/Players.hpp"
 #include "voxels/Block.hpp"
 #include "voxels/Chunk.hpp"
 #include "voxels/Chunks.hpp"
@@ -31,7 +32,7 @@ static debug::Logger logger("chunks-control");
 
 ChunksController::ChunksController(Level& level)
     : level(level),
-      generator(std::make_unique<WorldGenerator>(
+      genContext(std::make_unique<WorldGenContext>(
           level.content.generators.require(level.environment.generator),
           level.content,
           level.getWorld().getSeed()
@@ -47,19 +48,19 @@ void ChunksController::update(
     Player& player,
     bool isLocalPlayer
 ) {
+    if (!player.isLoadingChunks()) {
+        return;
+    }
     const auto& position = player.getPosition();
     int centerX = floordiv<CHUNK_W>(glm::floor(position.x));
     int centerY = floordiv<CHUNK_D>(glm::floor(position.z));
-    
-    if (player.isLoadingChunks()) {
-        /// FIXME: one generator for multiple players
-        generator->update(centerX, centerY, loadDistance);
-    } else {
-        return;
-    }
 
     auto& chunks = *player.chunks;
     auto& state = states[player.getId()];
+    if (state.generator == nullptr) {
+        state.generator = std::make_unique<WorldGenerator>(*genContext);
+    }
+    state.generator->update(centerX, centerY, loadDistance);
     syncState(state, chunks, padding);
 
     float rate = loadSpeed * WORK_UNITS_PER_SPEED_SECOND;
@@ -75,6 +76,24 @@ void ChunksController::update(
         state.budget -= cost;
     }
     state.chunksCount = chunks.getChunksCount();
+}
+
+void ChunksController::removeUnusedStates() {
+    for (auto it = states.begin(); it != states.end();) {
+        const auto player = level.players->get(it->first);
+        if (player && !player->isSuspended() && player->isLoadingChunks()) {
+            ++it;
+        } else {
+            it = states.erase(it);
+        }
+    }
+}
+
+const WorldGenerator* ChunksController::getGenerator(
+    const Player& player
+) const {
+    const auto& found = states.find(player.getId());
+    return found == states.end() ? nullptr : found->second.generator.get();
 }
 
 void ChunksController::syncState(
@@ -196,6 +215,7 @@ int ChunksController::loadVisible(
     int index = order[state.loadIndex];
     int sizeX = chunks.getWidth();
     createChunk(
+        *state.generator,
         player,
         index % sizeX + chunks.getOffsetX(),
         index / sizeX + chunks.getOffsetY()
@@ -229,7 +249,9 @@ bool ChunksController::buildLights(
     return false;
 }
 
-void ChunksController::createChunk(const Player& player, int x, int z) const {
+void ChunksController::createChunk(
+    WorldGenerator& generator, const Player& player, int x, int z
+) const {
     if (!player.isLoadingChunks()) {
         if (auto chunk = level.chunks->fetch(x, z)) {
             player.chunks->putChunk(chunk);
@@ -240,7 +262,7 @@ void ChunksController::createChunk(const Player& player, int x, int z) const {
     player.chunks->putChunk(chunk);
     auto& chunkFlags = chunk->flags;
     if (!chunkFlags.loaded) {
-        generator->generate(chunk->voxels, x, z);
+        generator.generate(chunk->voxels, x, z);
         chunkFlags.unsaved = true;
     }
     chunk->updateHeights();

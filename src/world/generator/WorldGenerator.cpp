@@ -23,65 +23,44 @@ static inline constexpr uint MAX_PARAMETERS = 4;
 /// @brief Initial + wide_structs + biomes + heightmaps + complete
 static inline constexpr uint BASIC_PROTOTYPE_LAYERS = 5;
 
-WorldGenerator::WorldGenerator(
-    const GeneratorDef& def, const Content& content, uint64_t seed
-)
-    : def(def), 
-      content(content), 
-      seed(seed),
-      surroundMap(0, BASIC_PROTOTYPE_LAYERS + def.wideStructsChunksRadius * 2)
-{
-    def.script->initialize(seed);
+/// @brief Max distance from chunk to non-wide structure affecting it
+static inline constexpr int STRUCTS_CHUNKS_RADIUS = 1;
 
-    uint levels = BASIC_PROTOTYPE_LAYERS + def.wideStructsChunksRadius * 2;
+static inline uint count_levels(const GeneratorDef& def) {
+    return BASIC_PROTOTYPE_LAYERS + def.wideStructsChunksRadius * 2;
+}
 
-    surroundMap = SurroundMap(0, levels);
+WorldGenerator::WorldGenerator(WorldGenContext& context)
+    : context(context),
+      def(context.def),
+      content(context.content),
+      surroundMap(0, count_levels(context.def)) {
+    uint levels = count_levels(def);
+
     logger.info() << "total number of prototype levels is " << levels;
     surroundMap.setOutCallback([this](int const x, int const z, int8_t) {
-        const auto& found = prototypes.find({x, z});
-        if (found == prototypes.end()) {
-            logger.warning() << "unable to remove non-existing chunk prototype";
-            return;
-        }
-        prototypes.erase({x, z});
+        this->context.release(x, z);
     });
     surroundMap.setLevelCallback(1, [this](int const x, int const z) {
-        if (prototypes.find({x, z}) != prototypes.end()) {
-            return;
-        }
-        prototypes[{x, z}] = generatePrototype();
+        this->context.acquire(x, z);
     });
     surroundMap.setLevelCallback(def.wideStructsChunksRadius + 1, 
     [this](int const x, int const z) {
-        generateStructuresWide(requirePrototype(x, z), x, z);
+        generateStructuresWide(this->context.require(x, z), x, z);
     });
     surroundMap.setLevelCallback(levels-3, [this](int const x, int const z) {
-        generateBiomes(requirePrototype(x, z), x, z);
+        generateBiomes(this->context.require(x, z), x, z);
     });
     surroundMap.setLevelCallback(levels-2, [this](int const x, int const z) {
-        generateHeightmap(requirePrototype(x, z), x, z);
+        generateHeightmap(this->context.require(x, z), x, z);
     });
     surroundMap.setLevelCallback(levels-1, [this](int const x, int const z) {
-        generateStructures(requirePrototype(x, z), x, z);
+        generateStructures(this->context.require(x, z), x, z);
     });
-    for (int i = 0; i < def.structures.size(); i++) {
-        // pre-calculate rotated structure variants
-        def.structures[i]->fragments[0]->prepare(content);
-        for (int j = 1; j < 4; j++) {
-            def.structures[i]->fragments[j] = 
-                def.structures[i]->fragments[j-1]->rotated(content);
-        }
-    }
 }
 
-WorldGenerator::~WorldGenerator() {}
-
-ChunkPrototype& WorldGenerator::requirePrototype(int x, int z) {
-    const auto& found = prototypes.find({x, z});
-    if (found == prototypes.end()) {
-        throw std::runtime_error("prototype not found");
-    }
-    return *found->second;
+WorldGenerator::~WorldGenerator() {
+    surroundMap.clear();
 }
 
 static inline void generate_pole(
@@ -144,70 +123,27 @@ static inline const Biome* choose_biome(
     return chosenBiome;
 }
 
-std::unique_ptr<ChunkPrototype> WorldGenerator::generatePrototype() {
-    return std::make_unique<ChunkPrototype>();
-}
-
 inline AABB gen_chunk_aabb(int chunkX, int chunkZ) {
     return AABB({chunkX * CHUNK_W, 0, chunkZ * CHUNK_D}, 
                 {(chunkX + 1)*CHUNK_W, 256, (chunkZ + 1) * CHUNK_D});
 }
 
-void WorldGenerator::placeStructure(
-    const StructurePlacement& placement, int priority,
-    int chunkX, int chunkZ
+static bool is_line_affecting(
+    const LinePlacement& line, const glm::ivec2& chunk
 ) {
-    auto& structure =
-        *def.structures[placement.structure]->fragments[placement.rotation];
-    auto position =
-        glm::ivec3(chunkX * CHUNK_W, 0, chunkZ * CHUNK_D) + placement.position;
-    auto size = structure.getSize() + glm::ivec3(0, CHUNK_H, 0);
-    AABB aabb(position, position + size);
-    for (int lcz = -1; lcz <= 1; lcz++) {
-        for (int lcx = -1; lcx <= 1; lcx++) {
-            const auto& found = prototypes.find({chunkX + lcx, chunkZ + lcz});
-            if (found == prototypes.end()) {
-                continue;
-            }
-            auto& otherPrototype = *found->second;
-            auto chunkAABB = gen_chunk_aabb(chunkX + lcx, chunkZ + lcz);
-            if (chunkAABB.intersects(aabb)) {
-                otherPrototype.placements.emplace_back(
-                    priority,
-                    StructurePlacement {
-                        placement.structure,
-                        placement.position -
-                            glm::ivec3(lcx * CHUNK_W, 0, lcz * CHUNK_D),
-                        placement.rotation}
-                );
-            }
-        }
-    }
-}
-
-void WorldGenerator::placeLine(const LinePlacement& line, int priority) {
     AABB aabb(line.a, line.b);
     aabb.fix();
     aabb.a -= line.radius;
     aabb.b += line.radius;
-    int cxa = floordiv<CHUNK_W>(aabb.a.x);
-    int cza = floordiv<CHUNK_D>(aabb.a.z);
-    int cxb = floordiv<CHUNK_W>(aabb.b.x);
-    int czb = floordiv<CHUNK_D>(aabb.b.z);
-    for (int cz = cza; cz <= czb; cz++) {
-        for (int cx = cxa; cx <= cxb; cx++) {
-            const auto& found = prototypes.find({cx, cz});
-            if (found != prototypes.end()) {
-                found->second->placements.emplace_back(priority, line);
-            }
-        }
-    }
+    return chunk.x >= floordiv<CHUNK_W>(aabb.a.x) &&
+           chunk.x <= floordiv<CHUNK_W>(aabb.b.x) &&
+           chunk.y >= floordiv<CHUNK_D>(aabb.a.z) &&
+           chunk.y <= floordiv<CHUNK_D>(aabb.b.z);
 }
 
-void WorldGenerator::placeBlock(const BlockPlacement& block, int priority) {
-    // Compute world-space AABB of the extended block to distribute to prototypes
-    const auto& indices = content.getIndices()->blocks;
-    const auto& def = indices.require(block.block);
+static bool is_block_affecting(
+    const BlockPlacement& block, const Block& def, const glm::ivec2& chunk
+) {
     const auto& rot = def.rotations.variants[block.rotation & 0b11];
 
     glm::ivec3 minp = block.position;
@@ -225,49 +161,106 @@ void WorldGenerator::placeBlock(const BlockPlacement& block, int priority) {
             }
         }
     }
-    // inclusive-exclusive for max; expand by 1 to compute chunk coverage
-    maxp += glm::ivec3(1, 1, 1);
-    AABB aabb(minp, maxp);
-    int cxa = floordiv<CHUNK_W>(aabb.a.x);
-    int cza = floordiv<CHUNK_D>(aabb.a.z);
-    int cxb = floordiv<CHUNK_W>(aabb.b.x);
-    int czb = floordiv<CHUNK_D>(aabb.b.z);
-    for (int cz = cza; cz <= czb; cz++) {
-        for (int cx = cxa; cx <= cxb; cx++) {
-            const auto& found = prototypes.find({cx, cz});
-            if (found == prototypes.end()) {
-                continue;
-            }
-            // position becomes relative to prototype chunk
-            glm::ivec3 rel =
-                block.position - glm::ivec3(cx * CHUNK_W, 0, cz * CHUNK_D);
-            bool owner = (cx == floordiv<CHUNK_W>(block.position.x)) &&
-                         (cz == floordiv<CHUNK_D>(block.position.z));
-            found->second->placements.emplace_back(
+    return chunk.x >= floordiv<CHUNK_W>(minp.x) &&
+           chunk.x <= floordiv<CHUNK_W>(maxp.x) &&
+           chunk.y >= floordiv<CHUNK_D>(minp.z) &&
+           chunk.y <= floordiv<CHUNK_D>(maxp.z);
+}
+
+void WorldGenerator::collectPlacement(
+    std::vector<Placement>& dst,
+    const Placement& placement,
+    const glm::ivec2& source,
+    const glm::ivec2& chunk
+) const {
+    int priority = placement.priority;
+    if (auto sp = std::get_if<StructurePlacement>(&placement.placement)) {
+        auto offset = chunk - source;
+        if (std::abs(offset.x) > 1 || std::abs(offset.y) > 1) {
+            return;
+        }
+        const auto& fragment =
+            *def.structures[sp->structure]->fragments[sp->rotation];
+        auto position =
+            glm::ivec3(source.x * CHUNK_W, 0, source.y * CHUNK_D) +
+            sp->position;
+        auto size = fragment.getSize() + glm::ivec3(0, CHUNK_H, 0);
+        AABB aabb(position, position + size);
+        if (gen_chunk_aabb(chunk.x, chunk.y).intersects(aabb)) {
+            dst.emplace_back(
                 priority,
-                BlockPlacement {block.block, rel, block.rotation, !owner}
+                StructurePlacement {
+                    sp->structure,
+                    sp->position -
+                        glm::ivec3(offset.x * CHUNK_W, 0, offset.y * CHUNK_D),
+                    sp->rotation}
+            );
+        }
+    } else if (auto lp = std::get_if<LinePlacement>(&placement.placement)) {
+        if (is_line_affecting(*lp, chunk)) {
+            dst.push_back(placement);
+        }
+    } else {
+        const auto& bp = std::get<BlockPlacement>(placement.placement);
+        const auto& blockDef = content.getIndices()->blocks.require(bp.block);
+        if (is_block_affecting(bp, blockDef, chunk)) {
+            // relative
+            auto position =
+                bp.position -
+                glm::ivec3(chunk.x * CHUNK_W, 0, chunk.y * CHUNK_D);
+            bool owner = chunk.x == floordiv<CHUNK_W>(bp.position.x) &&
+                         chunk.y == floordiv<CHUNK_D>(bp.position.z);
+            dst.emplace_back(
+                priority,
+                BlockPlacement {bp.block, position, bp.rotation, !owner}
             );
         }
     }
 }
 
-void WorldGenerator::placeStructures(
-    const std::vector<Placement>& placements, int chunkX, int chunkZ
-) {
-    for (const auto& placement : placements) {
-        if (auto sp = std::get_if<StructurePlacement>(&placement.placement)) {
-            if (sp->structure < 0 || sp->structure >= def.structures.size()) {
-                logger.error() << "invalid structure index " << sp->structure;
-                continue;
+std::vector<Placement> WorldGenerator::collectPlacements(
+    int chunkX, int chunkZ
+) const {
+    std::vector<Placement> collected;
+
+    auto collect = [&](int radius, auto placements) {
+        for (int z = chunkZ - radius; z <= chunkZ + radius; z++) {
+            for (int x = chunkX - radius; x <= chunkX + radius; x++) {
+                const auto prototype = context.find(x, z);
+                if (prototype == nullptr) {
+                    continue;
+                }
+                for (const auto& placement : prototype->*placements) {
+                    collectPlacement(
+                        collected, placement, {x, z}, {chunkX, chunkZ}
+                    );
+                }
             }
-            placeStructure(*sp, placement.priority, chunkX, chunkZ);
-        } else if (auto lp = std::get_if<LinePlacement>(&placement.placement)) {
-            placeLine(*lp, placement.priority);
-        } else {
-            const auto& bp = std::get<BlockPlacement>(placement.placement);
-            placeBlock(bp, placement.priority);
         }
-    }
+    };
+    int wideRadius = def.wideStructsChunksRadius;
+    collect(
+        std::max(wideRadius, STRUCTS_CHUNKS_RADIUS),
+        &ChunkPrototype::widePlacements
+    );
+    collect(STRUCTS_CHUNKS_RADIUS, &ChunkPrototype::placements);
+    return collected;
+}
+
+void WorldGenerator::filterInvalid(std::vector<Placement>& placements) const {
+    auto isInvalid = [this](const Placement& placement) {
+        auto sp = std::get_if<StructurePlacement>(&placement.placement);
+        if (sp == nullptr ||
+            (sp->structure >= 0 && sp->structure < def.structures.size())) {
+            return false;
+        }
+        logger.error() << "invalid structure index " << sp->structure;
+        return true;
+    };
+    placements.erase(
+        std::remove_if(placements.begin(), placements.end(), isInvalid),
+        placements.end()
+    );
 }
 
 void WorldGenerator::generateStructuresWide(
@@ -276,11 +269,10 @@ void WorldGenerator::generateStructuresWide(
     if (prototype.level >= ChunkPrototypeLevel::WIDE_STRUCTS) {
         return;
     }
-    auto placements = def.script->placeStructuresWide(
+    prototype.widePlacements = def.script->placeStructuresWide(
         {chunkX * CHUNK_W, chunkZ * CHUNK_D}, {CHUNK_W, CHUNK_D}, CHUNK_H
     );
-    placeStructures(placements, chunkX, chunkZ);
-
+    filterInvalid(prototype.widePlacements);
     prototype.level = ChunkPrototypeLevel::WIDE_STRUCTS;
 }
 
@@ -293,11 +285,11 @@ void WorldGenerator::generateStructures(
     const auto& biomes = prototype.biomes;
     const auto& heightmap = prototype.heightmap;
 
-    auto placements = def.script->placeStructures(
+    prototype.placements = def.script->placeStructures(
         {chunkX * CHUNK_W, chunkZ * CHUNK_D}, {CHUNK_W, CHUNK_D},
         heightmap, CHUNK_H
     );
-    placeStructures(placements, chunkX, chunkZ);
+    filterInvalid(prototype.placements);
 
     util::PseudoRandom structsRand;
     structsRand.setSeed(chunkX, chunkZ);
@@ -322,15 +314,8 @@ void WorldGenerator::generateStructures(
             glm::ivec3 position {x, height-structure.meta.lowering, z};
             position.x -= fragment.getSize().x / 2;
             position.z -= fragment.getSize().z / 2;
-            placeStructure(
-                StructurePlacement {
-                    structureId,
-                    position,
-                    rotation
-                },
-                1,
-                chunkX, 
-                chunkZ
+            prototype.placements.emplace_back(
+                1, StructurePlacement {structureId, position, rotation}
             );
         }
     }
@@ -462,10 +447,13 @@ void WorldGenerator::generateLand(
     }
 }
 
+#include "util/timeutil.hpp"
+
 void WorldGenerator::generate(voxel* voxels, int chunkX, int chunkZ) {
+    timeutil::ScopeLogTimer log(555);
     surroundMap.completeAt(chunkX, chunkZ);
 
-    const auto& prototype = requirePrototype(chunkX, chunkZ);
+    const auto& prototype = context.require(chunkX, chunkZ);
     const auto values = prototype.heightmap->getValues();
 
     std::memset(voxels, 0, sizeof(voxel) * CHUNK_VOL);
@@ -473,7 +461,7 @@ void WorldGenerator::generate(voxel* voxels, int chunkX, int chunkZ) {
     const auto& biomes = prototype.biomes.get();
 
     generateLand(values, voxels, biomes);
-    generatePlacements(prototype, voxels, chunkX, chunkZ);
+    generatePlacements(voxels, chunkX, chunkZ);
     generatePlants(values, voxels, chunkX, chunkZ, biomes);
 
     [[maybe_unused]] const auto& indices = content.getIndices()->blocks;
@@ -491,9 +479,9 @@ void WorldGenerator::generate(voxel* voxels, int chunkX, int chunkZ) {
 }
 
 void WorldGenerator::generatePlacements(
-    const ChunkPrototype& prototype, voxel* voxels, int chunkX, int chunkZ
+    voxel* voxels, int chunkX, int chunkZ
 ) {
-    auto placements = prototype.placements;
+    auto placements = collectPlacements(chunkX, chunkZ);
     std::stable_sort(
         placements.begin(),
         placements.end(), 
@@ -679,5 +667,5 @@ WorldGenDebugInfo WorldGenerator::createDebugInfo() const {
 }
 
 uint64_t WorldGenerator::getSeed() const {
-    return seed;
+    return context.seed;
 }

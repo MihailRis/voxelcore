@@ -314,8 +314,15 @@ void Hud::updateWorldGenDebug() {
     const auto& chunks = *player.chunks;
     uint padding = engine.getSettings().chunks.padding.get();
     auto generator =
-        frontend.getController().getChunksController()->getGenerator();
-    auto debugInfo = generator->createDebugInfo();
+        frontend.getController().getChunksController()->getGenerator(player);
+    auto debugInfo =
+        generator ? generator->createDebugInfo()
+                  : WorldGenDebugInfo {
+                        chunks.getOffsetX() + chunks.getWidth() / 2,
+                        chunks.getOffsetY() + chunks.getHeight() / 2,
+                        0,
+                        0,
+                        nullptr};
     
     int width = debugImgWorldGen->getWidth();
     int height = debugImgWorldGen->getHeight();

@@ -4,38 +4,18 @@
 #include <string>
 #include <memory>
 #include <vector>
-#include <unordered_map>
 
 #include "constants.hpp"
 #include "typedefs.hpp"
 #include "voxels/voxel.hpp"
 #include "SurroundMap.hpp"
 #include "StructurePlacement.hpp"
+#include "WorldGenContext.hpp"
 
 class Content;
 struct GeneratorDef;
-class Heightmap;
 struct Biome;
 class VoxelFragment;
-
-enum class ChunkPrototypeLevel {
-    VOID=0, WIDE_STRUCTS, BIOMES, HEIGHTMAP, STRUCTURES
-};
-
-struct ChunkPrototype {
-    ChunkPrototypeLevel level = ChunkPrototypeLevel::VOID;
-
-    /// @brief chunk biomes matrix
-    std::unique_ptr<const Biome*[]> biomes;
-
-    /// @brief chunk heightmap
-    std::shared_ptr<Heightmap> heightmap;
-
-    std::vector<Placement> placements;
-
-    /// @brief biome parameters maps saved until heightmaps generation
-    std::vector<std::shared_ptr<Heightmap>> heightmapInputs {};
-};
 
 struct WorldGenDebugInfo {
     int areaOffsetX;
@@ -47,21 +27,11 @@ struct WorldGenDebugInfo {
 
 /// @brief High-level world generation controller
 class WorldGenerator {
-    /// @param def generator definition
+    WorldGenContext& context;
     const GeneratorDef& def;
-    /// @param content world content
     const Content& content;
-    /// @param seed world seed
-    uint64_t seed;
-    /// @brief Chunk prototypes main storage
-    std::unordered_map<glm::ivec2, std::unique_ptr<ChunkPrototype>> prototypes;
     /// @brief Chunk prototypes loading surround map
     SurroundMap surroundMap;
-
-    /// @brief Generate chunk prototype (see ChunkPrototype)
-    std::unique_ptr<ChunkPrototype> generatePrototype();
-
-    ChunkPrototype& requirePrototype(int x, int z);
 
     void generateStructuresWide(ChunkPrototype& prototype, int x, int z);
 
@@ -71,17 +41,17 @@ class WorldGenerator {
 
     void generateHeightmap(ChunkPrototype& prototype, int x, int z);
 
-    void placeStructure(
-        const StructurePlacement& placement, int priority, 
-        int chunkX, int chunkZ
-    );
+    void filterInvalid(std::vector<Placement>& placements) const;
+    std::vector<Placement> collectPlacements(int chunkX, int chunkZ) const;
 
-    void placeLine(const LinePlacement& line, int priority);
-    void placeBlock(const BlockPlacement& block, int priority);
+    void collectPlacement(
+        std::vector<Placement>& dst,
+        const Placement& placement,
+        const glm::ivec2& source,
+        const glm::ivec2& chunk
+    ) const;
 
-    void generatePlacements(
-        const ChunkPrototype& prototype, voxel* voxels, int x, int z
-    );
+    void generatePlacements(voxel* voxels, int x, int z);
     void generateLine(
         const LinePlacement& placement,
         voxel* voxels, 
@@ -101,16 +71,9 @@ class WorldGenerator {
         voxel* voxels,
         const Biome** biomes
     );
-
-    void placeStructures(
-        const std::vector<Placement>& placements, int x, int z
-    );
 public:
-    WorldGenerator(
-        const GeneratorDef& def,
-        const Content& content,
-        uint64_t seed
-    );
+    WorldGenerator(WorldGenContext& context);
+    WorldGenerator(const WorldGenerator&) = delete;
     ~WorldGenerator();
 
     void update(int centerX, int centerY, int loadDistance);

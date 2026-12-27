@@ -39,6 +39,7 @@ public:
     void setCenter(int x, int y);
 
     void resize(int maxLevelRadius);
+    void clear();
 
     /// @brief Get level at position
     /// @throws std::invalid_argument - position is out of area
