@@ -403,25 +403,29 @@ void WorldGenerator::generatePlants(
 
             int height = heights[z * CHUNK_W + x] * CHUNK_H;
             height = std::min(std::max(0, height), CHUNK_H-1);
+
+            if (height + 1 < def.seaLevel || height + 1 >= CHUNK_H) {
+                continue;
+            }
             
-            if (height+1 > def.seaLevel && height+1 < CHUNK_H) {
-                float rand = plantsRand.randFloat();
-                blockid_t plant = biome->plants.choose(rand);
-                if (plant) {
-                    auto& voxel = voxels[vox_index(x, height+1, z)];
-                    if (voxel.id) {
-                        continue;
-                    }
-                    auto& groundVoxel = voxels[vox_index(x, height, z)];
-                    if (indices.get(groundVoxel.id)->rt.solid) {
-                        const auto& def = indices.require(plant);
-                        voxel = {plant, {}};
-                        if (def.rotatable && def.rotations.variantsCount) {
-                            voxel.state.rotation =
-                                plantsRand.rand() % def.rotations.variantsCount;
-                        }
-                    }
-                }
+            float rand = plantsRand.randFloat();
+            blockid_t plant = biome->plants.choose(rand);
+            if (!plant) {
+                continue;
+            }
+            auto& voxel = voxels[vox_index(x, height+1, z)];
+            if (voxel.id) {
+                continue;
+            }
+            auto& groundVoxel = voxels[vox_index(x, height, z)];
+            if (!indices.get(groundVoxel.id)->rt.solid) {
+                continue;
+            }
+            const auto& def = indices.require(plant);
+            voxel = {plant, {}};
+            if (def.rotatable && def.rotations.variantsCount) {
+                voxel.state.rotation =
+                    plantsRand.rand() % def.rotations.variantsCount;
             }
         }
     }
@@ -447,10 +451,7 @@ void WorldGenerator::generateLand(
     }
 }
 
-#include "util/timeutil.hpp"
-
 void WorldGenerator::generate(voxel* voxels, int chunkX, int chunkZ) {
-    timeutil::ScopeLogTimer log(555);
     surroundMap.completeAt(chunkX, chunkZ);
 
     const auto& prototype = context.require(chunkX, chunkZ);
