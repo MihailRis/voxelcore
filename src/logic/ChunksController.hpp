@@ -3,6 +3,8 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
+#include <unordered_map>
+#include <vector>
 
 #include "typedefs.hpp"
 
@@ -12,6 +14,7 @@ class Chunks;
 class Player;
 class Lighting;
 class WorldGenerator;
+class WorldGenContext;
 
 /// @brief ChunksController manages chunks dynamic loading/unloading
 class ChunksController {
@@ -33,12 +36,13 @@ public:
     );
 
     bool isInLoadingZone(const Player& player, uint padding, int x, int z) const;
+    void removeUnusedStates();
 
-    const WorldGenerator* getGenerator() const {
-        return generator.get();
-    }
+    const WorldGenerator* getGenerator(const Player& player) const;
 private:
     struct LoadingState {
+        std::unique_ptr<WorldGenerator> generator;
+
         int width = 0;
         int height = 0;
         uint padding = 0;
@@ -56,7 +60,7 @@ private:
     };
 
     Level& level;
-    std::unique_ptr<WorldGenerator> generator;
+    std::unique_ptr<WorldGenContext> genContext;
     std::unordered_map<u64id_t, LoadingState> states;
 
     void syncState(LoadingState& state, Chunks& chunks, uint padding) const;
@@ -68,5 +72,7 @@ private:
         LoadingState& state, const Player& player, bool isLocalPlayer
     ) const;
     bool buildLights(const Player& player, const std::shared_ptr<Chunk>& chunk) const;
-    void createChunk(const Player& player, int x, int y) const;
+    void createChunk(
+        WorldGenerator& generator, const Player& player, int x, int z
+    ) const;
 };

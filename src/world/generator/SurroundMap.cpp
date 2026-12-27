@@ -48,6 +48,10 @@ void SurroundMap::resize(int maxLevelRadius) {
                    (maxLevelRadius + maxLevel) * 2 + 1);
 }
 
+void SurroundMap::clear() {
+    areaMap.clear();
+}
+
 void SurroundMap::completeAt(int x, int y) {
     if (!areaMap.isInside(x - maxLevel + 1, y - maxLevel + 1) ||
         !areaMap.isInside(x + maxLevel - 1, y + maxLevel - 1)) {

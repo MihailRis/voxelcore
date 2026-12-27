@@ -10,6 +10,13 @@ class ContentIndices;
 class WorldRegions;
 
 namespace compressed_chunks {
+    void encodeExtrle16(
+        const ubyte* rleVoxelData,
+        size_t rleVoxelSize,
+        const ubyte* metadataData,
+        size_t metadataSize,
+        std::vector<ubyte>& output
+    );
     std::vector<ubyte> encode(
         const ubyte* voxelData,
         const BlocksMetadata& metadata,

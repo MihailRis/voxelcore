@@ -77,6 +77,7 @@ void LevelController::update(float delta, bool pause) {
     level->pathfinding->performAllAsync(
         settings.pathfinding.stepsPerAsyncAgent.get()
     );
+    chunks->removeUnusedStates();
     for (const auto& [_, player] : *level->players) {
         if (player->isSuspended()) {
             continue;
