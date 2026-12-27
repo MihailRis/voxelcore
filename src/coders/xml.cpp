@@ -237,7 +237,7 @@ class Parser : BasicParser<char> {
                     throw error("string literal expected");
                 }
                 skip(1);
-                attrtext = parseString(quote);
+                attrtext = parseString(quote, true, true);
                 processEscapes(attrtext);
             }
             node->set(attrname, attrtext);

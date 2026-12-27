@@ -35,7 +35,9 @@ protected:
     int64_t parseSimpleInt(int base, size_t maxLength = 0xFFFFFFFF);
     dv::value parseNumber(int sign);
     dv::value parseNumber();
-    StringT parseString(CharT chr, bool closeRequired = true);
+    StringT parseString(
+        CharT chr, bool closeRequired = true, bool mutliline = false
+    );
 
     parsing_error error(const std::string& message);
 

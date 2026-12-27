@@ -482,7 +482,7 @@ dv::value BasicParser<CharT>::parseNumber(int sign) {
 
 template <typename CharT>
 std::basic_string<CharT> BasicParser<CharT>::parseString(
-    CharT quote, bool closeRequired
+    CharT quote, bool closeRequired, bool mutliline
 ) {
     std::basic_stringstream<CharT> ss;
     while (hasNext()) {
@@ -531,7 +531,7 @@ std::basic_string<CharT> BasicParser<CharT>::parseString(
             }
             continue;
         }
-        if (c == '\n' && closeRequired) {
+        if (!mutliline && c == '\n' && closeRequired) {
             throw error("non-closed string literal");
         }
         ss << c;
