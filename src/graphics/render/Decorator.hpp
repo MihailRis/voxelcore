@@ -36,6 +36,7 @@ class Decorator {
     };
     std::unordered_map<glm::ivec3, BlockEmitter> blockEmitters;
     std::vector<glm::ivec3> placedBlocks;
+    std::unordered_map<glm::ivec3, int64_t> blocksSpeakers;
     std::unordered_map<int64_t, u64id_t> playerTexts;
     int currentIndex = 0;
     NotePreset playerNamePreset {};
@@ -49,9 +50,7 @@ class Decorator {
     
     /// @brief Updates weather effects, blocks ambient sounds, etc..
     void updateRandom(
-        float delta,
-        const glm::ivec3& areaCenter,
-        const WeatherPreset& weather
+        const glm::ivec3& areaCenter, const WeatherPreset& weather
     );
     void updateRandomSounds(float delta, const Weather& weather);
     void updateBlockEmitters(const Camera& camera);
@@ -59,6 +58,7 @@ class Decorator {
     void addParticles(const ParticlesPreset& preset, const glm::ivec3& pos);
     void updateEmitter(const glm::ivec3& pos);
     void updateAcoustics(const Camera& camera);
+    void cleanNoises();
 public:
     Decorator(
         Engine& engine,

@@ -41,6 +41,8 @@ inline constexpr int UPDATE_BLOCKS =
 inline constexpr int ITERATIONS = 512;
 /// @brief Big prime number used for pseudo-random 3d array iteration
 inline constexpr int BIG_PRIME = 666667;
+/// @brief Max simultaneously playing block noises
+inline constexpr int BLOCK_SPEAKERS_LIMIT = 32;
 
 Decorator::Decorator(
     Engine& engine,
@@ -178,8 +180,28 @@ void Decorator::updateAcoustics(const Camera& camera) {
     audio::set_acoustics(std::move(acoustics));
 }
 
+void Decorator::cleanNoises() {
+    const auto& chunks = *player.chunks;
+    const auto& indices = *level.content.getIndices();
+    for (auto it = blocksSpeakers.begin(); it != blocksSpeakers.end();) {
+        auto speaker = audio::get_speaker(it->second);
+        auto vox = chunks.get(it->first);
+        if (speaker == nullptr || vox == nullptr || speaker->isStopped()) {
+            it = blocksSpeakers.erase(it);
+            continue;
+        }
+        const auto& def = indices.blocks.require(vox->id);
+        const auto& variant =
+            def.getVariant(def.getVariantIndex(vox->state.userbits));
+        if (variant.noise.empty()) {
+            it = blocksSpeakers.erase(it);
+            continue;
+        }
+        ++it;
+    }
+}
+
 void Decorator::updateRandom(
-    float delta,
     const glm::ivec3& areaCenter,
     const WeatherPreset& weather
 ) {
@@ -202,7 +224,28 @@ void Decorator::updateRandom(
 
     const auto& def = indices.blocks.require(vox->id);
     auto dst2 = util::distance2(pos, areaCenter);
-    if ((!def.obstacle && def.density) <= 0.0f || dst2 >= 256 || weather.fall.noise.empty()) {
+    if (dst2 >= 256) {
+        return;
+    }
+
+    const auto& variant =
+        def.getVariant(def.getVariantIndex(vox->state.userbits));
+    if (!variant.noise.empty() && blocksSpeakers.size() < BLOCK_SPEAKERS_LIMIT && blocksSpeakers.find(pos) == blocksSpeakers.end() && rand() % (ITERATIONS / 2) == 0 && rand() / static_cast<float>(RAND_MAX) < variant.noiseRate) {
+        auto sound = assets.get<audio::Sound>(variant.noise);
+        blocksSpeakers[pos] = audio::play(
+            sound,
+            glm::vec3(pos) + 0.5f,
+            false,
+            0.05f,
+            1.0f + rand() / static_cast<float>(RAND_MAX) * 0.2f - 0.1f,
+            false,
+            audio::PRIORITY_LOW,
+            audio::get_channel_index("ambient")
+        );
+    }
+    cleanNoises();
+
+    if ((!def.obstacle && def.density) <= 0.0f || weather.fall.noise.empty()) {
         return;
     }
     for (int y = pos.y + 1; y < chunk->top; y++) {
@@ -360,10 +403,10 @@ void Decorator::update(
     int randIters = std::min(50'000, static_cast<int>(delta * 24'000));
     for (int i = 0; i < randIters; i++) {
         if (weather.a.intensity > 1.e-3f) {
-            updateRandom(delta, pos, weather.a);
+            updateRandom(pos, weather.a);
         }
         if (weather.b.intensity > 1.e-3f) {
-            updateRandom(delta, pos, weather.b);
+            updateRandom(pos, weather.b);
         }
     }
     updateBlockEmitters(camera);

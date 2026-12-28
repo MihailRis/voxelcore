@@ -141,6 +141,9 @@ static void load_variant(
         particles->deserialize(root["particles"]);
         variant.particles = std::move(particles);
     }
+    root.at("noise").get(variant.noise);
+    root.at("noise_rate").get(variant.noiseRate);
+
     if (auto emission = root.at("emission")) {
         load_emission(variant, *emission, name);
     }

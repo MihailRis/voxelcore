@@ -200,6 +200,10 @@ struct Variant {
     std::vector<AABB> hitboxes {AABB()};
     /// @brief Block particles emitter preset
     std::shared_ptr<const ParticlesPreset> particles;
+    /// @brief Block ambient noises
+    std::string noise;
+    /// @brief Block ambient noises play rate
+    float noiseRate = 1.0f;
 
     /// @brief Light emission R, G, B, S (sky lights: sun, moon, radioactive
     /// clouds)
