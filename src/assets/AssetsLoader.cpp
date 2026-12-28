@@ -514,6 +514,13 @@ static void add_variant(AssetsLoader& loader, const Variant& variant) {
             variant.model.name
         );
     }
+    if (!variant.noise.empty()) {
+        loader.add(
+            AssetType::SOUND,
+            SOUNDS_FOLDER + "/" + variant.noise,
+            variant.noise
+        );
+    }
 }
 
 void AssetsLoader::addDefaults(const Content* content) {
