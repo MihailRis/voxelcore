@@ -75,7 +75,7 @@ dv::value Entity::serialize() const {
         }
         if (def.save.skeleton.pose || def.save.skeleton.textures) {
             root[COMP_SKELETON] = skeleton->serialize(
-                def.save.skeleton.pose, def.save.skeleton.textures
+                def.save.skeleton.textures, def.save.skeleton.pose
             );
         }
     }
