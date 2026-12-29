@@ -1,6 +1,10 @@
 # Documentation
 
-VoxelCore 0.33 documentation.
+VoxelCore 0.34 documentation.
+
+>![WARNING]
+> This branch is used for VoxelCore 0.34 development, API is unstable.
+> [Proceed to VoxelCore 0.33 documentation](https://github.com/MihailRis/voxelcore/blob/release-0.33/doc/en/main-page.md)
 
 ## Sections
 

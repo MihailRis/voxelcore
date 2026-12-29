@@ -368,6 +368,13 @@ static std::shared_ptr<UINode> read_split_box(
         reader.getGUI(), glm::vec2(), splitPos, orientation
     );
     read_base_panel_impl(reader, element, *splitBox);
+    if (element.has("onsplitdrag")) {
+        splitBox->setOnSplitDrag(scripting::create_number_consumer(
+            reader.getEnvironment(),
+            element.attr("onsplitdrag").getText(),
+            reader.getFilename()
+        ));
+    }
     for (auto& sub : element.getElements()) {
         if (sub->isText()) continue;
         auto subnode = reader.readUINode(*sub);

@@ -227,9 +227,6 @@ end
 function __vc_stop_coroutine(id)
     local co = __vc_coroutines[id]
     if co then
-        if coroutine.close then
-            coroutine.close(co)
-        end
         __vc_coroutines[id] = nil
     end
 end

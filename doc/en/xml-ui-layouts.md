@@ -95,6 +95,7 @@ A simple panel. Arranges elements in the order defined by the `orientation` attr
 A panel that controls the size and position of two elements. Allows the user to move the splitter, changing the size of the elements.
 
 - `split-pos` - the initial position of the splitter from 0.0 to 1.0.
+- `onsplitdrag` - Lua function called while the splitter is dragged. It receives the splitter position in pixels along the current orientation axis.
 
 ## *button*
 

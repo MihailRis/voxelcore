@@ -19,12 +19,20 @@ void SplitBox::mouseMove(int x, int y) {
     glm::ivec2 cursor(x - pos.x, y - pos.y);
     int axis = orientation == Orientation::VERTICAL;
 
+    if (size[axis] <= 0.0f) {
+        return;
+    }
+
     int v = cursor[axis];
     v = std::max(std::min(static_cast<int>(size[axis]) - 10, v), 10);
     float t = v / size[axis];
     splitPos = t;
 
     refresh();
+
+    if (onSplitDrag) {
+        onSplitDrag(static_cast<double>(v));
+    }
 }
 
 void SplitBox::refresh() {
@@ -86,4 +94,8 @@ void SplitBox::fullRefresh() {
     refresh();
     reposition();
     Container::fullRefresh();
+}
+
+void SplitBox::setOnSplitDrag(doubleconsumer callback) {
+    onSplitDrag = std::move(callback);
 }

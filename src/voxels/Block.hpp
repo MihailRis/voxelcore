@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/glm.hpp>
+#include <memory>
 #include <string>
 #include <vector>
 #include <array>
@@ -111,7 +112,9 @@ enum class BlockModelType {
     /// @brief box shape sized as block hitbox
     AABB,
     /// @brief custom model defined in json
-    CUSTOM
+    CUSTOM,
+    /// @brief liquid
+    LIQUID,
 };
 
 struct BlockModel {
@@ -130,6 +133,7 @@ VC_ENUM_METADATA(BlockModelType)
     {"X", BlockModelType::XSPRITE},
     {"aabb", BlockModelType::AABB},
     {"custom", BlockModelType::CUSTOM},
+    {"liquid", BlockModelType::LIQUID},
 VC_ENUM_END
 
 enum class CullingMode : uint8_t {
@@ -185,6 +189,8 @@ struct Variant {
     uint8_t drawGroup = 0;
     /// @brief Set of block physical hitboxes
     std::vector<AABB> hitboxes {AABB()};
+    /// @brief Block particles emitter preset
+    std::shared_ptr<const ParticlesPreset> particles;
 
     struct {
         /// @brief is the block completely opaque for render
@@ -236,6 +242,9 @@ public:
 
     /// @brief Is the block a physical obstacle
     bool obstacle = true;
+
+    /// @brief Physical density (non-obstacle blocks)
+    float density = 0.0f;
 
     /// @brief Can the block be selected
     bool selectable = true;
@@ -300,8 +309,6 @@ public:
     uint tickInterval = 1;
 
     std::unique_ptr<data::StructLayout> dataStruct;
-
-    std::unique_ptr<ParticlesPreset> particles;
 
     std::unique_ptr<Variants> variants;
 

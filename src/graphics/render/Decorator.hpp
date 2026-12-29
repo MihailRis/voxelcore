@@ -5,6 +5,7 @@
 #include <glm/gtx/hash.hpp>
 
 #include <unordered_map>
+#include <vector>
 
 #include "typedefs.hpp"
 #include "presets/NotePreset.hpp"
@@ -21,6 +22,7 @@ class WorldRenderer;
 struct Weather;
 struct WeatherPreset;
 struct EngineSettings;
+struct ParticlesPreset;
 
 class Decorator {
     const Level& level;
@@ -28,7 +30,12 @@ class Decorator {
     const EngineSettings& settings;
     Player& player;
     WorldRenderer& renderer;
-    std::unordered_map<glm::ivec3, uint64_t> blockEmitters;
+    struct BlockEmitter {
+        uint64_t id;
+        const ParticlesPreset* preset;
+    };
+    std::unordered_map<glm::ivec3, BlockEmitter> blockEmitters;
+    std::vector<glm::ivec3> placedBlocks;
     std::unordered_map<int64_t, u64id_t> playerTexts;
     int currentIndex = 0;
     NotePreset playerNamePreset {};
@@ -49,7 +56,8 @@ class Decorator {
     void updateRandomSounds(float delta, const Weather& weather);
     void updateBlockEmitters(const Camera& camera);
     void updateTextNotes();
-    void addParticles(const Block& def, const glm::ivec3& pos);
+    void addParticles(const ParticlesPreset& preset, const glm::ivec3& pos);
+    void updateEmitter(const glm::ivec3& pos);
     void updateAcoustics(const Camera& camera);
 public:
     Decorator(
