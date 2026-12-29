@@ -129,11 +129,11 @@ Methods:
   `ready=false` means the font is unavailable or markup is active. Otherwise:
   - `text`: the value of `textbox.text`, including `placeholder` when input is empty;
     `font`: font name.
-  - `lineHeight`: row pitch; `textHeight`: height to use for a label displaying a row.
-  - `caretRect`: `{x,y,cellWidth,rowHeight}` at the moving selection endpoint;
+  - `line_height`: row pitch; `text_height`: height to use for a label displaying a row.
+  - `caret_rect`: `{x, y, cell_width, row_height}` at the moving selection endpoint;
     at end-of-line the cell width is the space advance. This is geometry,
     independent of focus, editability and blink phase.
-  - `selectionRects`: `{x, y, width, height}` rectangles for visible selected rows,
+  - `selection_rects`: `{x, y, width, height}` rectangles for visible selected rows,
     including selected newline cells.
   - `lines`: visible rows `{start, text, pos={x,y}, advances={...}}`;
     `start` is a native caret index, text excludes the trailing newline,

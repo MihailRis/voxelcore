@@ -361,17 +361,17 @@ static int p_get_text_layout(UINode* node, lua::State* L) {
     lua::pushstring(L, layout.font);
     lua::setfield(L, "font");
     lua::pushinteger(L, layout.lineHeight);
-    lua::setfield(L, "lineHeight");
+    lua::setfield(L, "line_height");
     lua::pushinteger(L, layout.textHeight);
-    lua::setfield(L, "textHeight");
+    lua::setfield(L, "text_height");
     lua::pushvec4(L, layout.caret);
-    lua::setfield(L, "caretRect");
+    lua::setfield(L, "caret_rect");
     lua::createtable(L, layout.selection.size(), 0);
     for (size_t i = 0; i < layout.selection.size(); ++i) {
         lua::pushvec4(L, layout.selection[i]);
         lua::rawseti(L, i + 1);
     }
-    lua::setfield(L, "selectionRects");
+    lua::setfield(L, "selection_rects");
     lua::createtable(L, layout.lines.size(), 0);
     for (size_t i = 0; i < layout.lines.size(); ++i) {
         const auto& line = layout.lines[i];

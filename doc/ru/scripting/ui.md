@@ -129,10 +129,10 @@ document["worlds-panel"]:clear()
   `ready=false`, если шрифт недоступен либо используется markup. Иначе:
   - `text` - значение `textbox.text`, включая `placeholder` при пустом вводе;
     `font` - имя шрифта;
-  - `lineHeight` - шаг строки, `textHeight` - высота label для отрисовки строки;
-  - `caretRect={x,y,cellWidth,rowHeight}` - геометрия каретки, без учёта фокуса,
+  - `line_height` - шаг строки, `text_height` - высота label для отрисовки строки;
+  - `caret_rect={x, y, cell_width, row_height}` - геометрия каретки, без учёта фокуса,
     editable и мигания; на конце строки ширина ячейки равна ширине пробела;
-  - `selectionRects` - прямоугольники `{x, y, width, height}` для видимых
+  - `selection_rects` - прямоугольники `{x, y, width, height}` для видимых
     выделенных строк, включая ячейки переводов строк;
   - `lines` - видимые строки `{start,text,pos={x,y},advances={...}}`: нативный
     индекс начала, текст без завершающего перевода строки, позиция и ширины
