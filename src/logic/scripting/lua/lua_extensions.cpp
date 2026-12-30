@@ -5,6 +5,7 @@
 
 #include "libs/api_lua.hpp"
 #include "debug/Logger.hpp"
+#include "debug/EventBus.hpp"
 #include "engine/Engine.hpp"
 #include "devtools/DebuggingServer.hpp"
 #include "logic/scripting/scripting.hpp"
@@ -30,6 +31,70 @@ static int l_debug_log(lua::State* L) {
     auto text = lua::require_string(L, 1);
     logger.info() << text;
     return 0;
+}
+
+static int l_debug_events(lua::State* L) {
+    using Filter = debug::EventBus::Filter;
+    auto& bus = debug::EventBus::instance();
+    if (!bus.isEnabled()) return 0;
+
+    auto after = lua::isnoneornil(L, 1) ? 0 : lua::tointeger(L, 1);
+    auto limit = lua::isnoneornil(L, 2) ? 64 : lua::tointeger(L, 2);
+    if (after < 0 || limit < 1 || limit > 256) {
+        throw std::runtime_error("expected a nonnegative cursor and limit 1..256");
+    }
+    Filter filter = Filter::ALL;
+    if (!lua::isnoneornil(L, 3)) {
+        std::string kind = lua::require_string(L, 3);
+        if (kind == "log") filter = Filter::LOG;
+        else if (kind == "audio") filter = Filter::AUDIO;
+        else throw std::runtime_error("expected log or audio");
+    }
+
+    auto batch = bus.read(after, limit, filter);
+    lua::createtable(L, batch.events.size(), 0);
+    int index = 1;
+    for (const auto& event : batch.events) {
+        lua::createtable(L, 0, 8);
+        lua::pushinteger(L, event.id);
+        lua::setfield(L, "id");
+        lua::pushinteger(L, event.timeUs);
+        lua::setfield(L, "time_us");
+        if (auto log = std::get_if<debug::LogEvent>(&event.data)) {
+            static const char* levels[] = {"print", "debug", "info", "warning", "error"};
+            lua::pushstring(L, "log");
+            lua::setfield(L, "kind");
+            lua::pushstring(L, levels[static_cast<int>(log->level)]);
+            lua::setfield(L, "level");
+            lua::pushstring(L, log->source);
+            lua::setfield(L, "source");
+            lua::pushstring(L, log->message);
+            lua::setfield(L, "message");
+        } else {
+            const auto& audio = std::get<debug::AudioEvent>(event.data);
+            static const char* actions[] = {
+                "play", "finished", "stopped", "preempted", "reset", "shutdown"
+            };
+            lua::pushstring(L, "audio");
+            lua::setfield(L, "kind");
+            lua::pushstring(L, actions[static_cast<int>(audio.action)]);
+            lua::setfield(L, "action");
+            lua::pushinteger(L, audio.speaker);
+            lua::setfield(L, "speaker");
+            lua::pushinteger(L, audio.channel);
+            lua::setfield(L, "channel");
+            if (audio.action == debug::AudioEvent::Action::PLAY) {
+                lua::pushvec(L, glm::vec3(audio.x, audio.y, audio.z));
+                lua::setfield(L, "position");
+            }
+            lua::pushnumber(L, audio.volume);
+            lua::setfield(L, "volume");
+        }
+        lua::rawseti(L, index++);
+    }
+    lua::pushinteger(L, batch.cursor);
+    lua::pushinteger(L, batch.lost);
+    return 3;
 }
 
 const int MAX_DEPTH = 10;
@@ -388,6 +453,9 @@ void initialize_libs_extends(lua::State* L) {
 
         lua::pushcfunction(L, lua::wrap<l_debug_warning>);
         lua::setfield(L, "warning");
+
+        lua::pushcfunction(L, lua::wrap<l_debug_events>);
+        lua::setfield(L, "events");
 
         lua::pushcfunction(L, lua::wrap<l_debug_log>);
         lua::setfield(L, "log");

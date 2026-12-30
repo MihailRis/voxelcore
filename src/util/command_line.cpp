@@ -9,6 +9,7 @@
 #include "engine/EnginePaths.hpp"
 #include "util/ArgsReader.hpp"
 #include "engine/Engine.hpp"
+#include "debug/EventBus.hpp"
 
 namespace fs = std::filesystem;
 
@@ -58,6 +59,10 @@ static bool perform_keyword(
             params.scriptFile = reader.next();
             return true;
         }, "<path>", "main script file."),
+        ArgC("--debug-events", [](auto&, auto&) -> bool {
+            debug::EventBus::instance().enable();
+            return true;
+        }, "", "allow Lua scripts to read process logs and audio events."),
         ArgC("--headless", [](auto& params, auto& reader) -> bool {
             params.headless = true;
             return true;
