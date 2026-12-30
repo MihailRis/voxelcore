@@ -1,0 +1,12 @@
+local search = require "core:pack_search"
+assert(search("")("base", "Base Pack") == 2)
+assert(search("BASE")("base", "Default") == 2)
+assert(search("bsae")("base", "Default") == 1)
+assert(search("forst")("base", "The Forest Pack") == 1)
+assert(search("foorest")("base", "The Forest Pack") == 1)
+assert(search("ЛИСА")("base", "Тёмные леса") == 1)
+assert(search("bas")("bat", "Default") == 0)
+assert(search("[")("base", "Default") == 0)
+assert(search(".")("base", "Default") == 0)
+assert(search("%")("base", "100%") == 2)
+assert(search("unrelated")("base", "Default") == 0)
