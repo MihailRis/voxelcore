@@ -544,47 +544,37 @@ inline bool check_grounding(
 ) {
     const auto& vec = get_ground_direction(def, rotationIndex);
 
+    auto supported = [&](const glm::ivec3& pos) {
+        return blocks_agent::is_solid_at(
+            chunks, pos.x + vec.x, pos.y + vec.y, pos.z + vec.z
+        );
+    };
     if (!def.rt.extended) {
-        return blocks_agent::is_solid_at(
-            chunks, origin.x + vec.x, origin.y + vec.y, origin.z + vec.z
-        );
+        return supported(origin);
     }
 
-    const auto& rotation = def.rotations.variants[rotationIndex];
-
-    if (def.groundingBehaviour == GroundingBehaviour::PARTIAL) {
-        for (int sz = 0; sz < def.size.z; sz++) {
-            for (int sx = 0; sx < def.size.x; sx++) {
-                auto pos = origin;
-                pos += rotation.axes[0] * sx;
-                pos += rotation.axes[2] * sz;
-                if (blocks_agent::is_solid_at(
-                        chunks, pos.x + vec.x, pos.y + vec.y, pos.z + vec.z
-                    )) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    } else if (def.groundingBehaviour == GroundingBehaviour::COMPLETE) {
-        for (int sz = 0; sz < def.size.z; sz++) {
-            for (int sx = 0; sx < def.size.x; sx++) {
-                auto pos = origin;
-                pos += rotation.axes[0] * sx;
-                pos += rotation.axes[2] * sz;
-                if (!blocks_agent::is_solid_at(
-                        chunks, pos.x + vec.x, pos.y + vec.y, pos.z + vec.z
-                    )) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    } else {
-        return blocks_agent::is_solid_at(
-            chunks, origin.x + vec.x, origin.y + vec.y, origin.z + vec.z
-        );
+    // Visit only the outer layer of segments on the support face.
+    const auto& axes = def.rotations.variants[rotationIndex].axes;
+    const auto& dir = def.groundDirection;
+    int normal = dir.x ? 0 : (dir.y ? 1 : 2);
+    int u = (normal + 1) % 3;
+    int v = (normal + 2) % 3;
+    auto start = origin;
+    if (dir[normal] > 0) {
+        start += axes[normal] * (static_cast<int>(def.size[normal]) - 1);
     }
+    if (def.groundingBehaviour == GroundingBehaviour::ORIGIN) {
+        return supported(start);
+    }
+    bool partial = def.groundingBehaviour == GroundingBehaviour::PARTIAL;
+    for (int i = 0; i < def.size[u]; ++i) {
+        for (int j = 0; j < def.size[v]; ++j) {
+            if (supported(start + axes[u] * i + axes[v] * j) == partial) {
+                return partial;
+            }
+        }
+    }
+    return !partial;
 }
 
 } // blocks_agent
