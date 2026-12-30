@@ -150,9 +150,20 @@ Reload CMake project and build the engine.
 > [!NOTE]
 > First, install Docker Engine: [https://docs.docker.com/engine/install](https://docs.docker.com/engine/install)
 
+The Docker workflow publishes a Linux amd64 build environment to GitHub Container Registry when the Dockerfile or workflow changes on `main`. Maintainers can also run it manually on `main`. The image contains the toolchain. Run the following commands from a checkout of the source tree.
+
+After the first successful publication, you can skip the image build on Linux or Windows by pulling and tagging the published image. Replace `mihailris/voxelcore` with the lowercase owner and repository name for a fork. For a specific build, replace `latest` in both commands with `sha-<full commit SHA>`.
+
+```sh
+docker pull ghcr.io/mihailris/voxelcore:latest
+docker tag ghcr.io/mihailris/voxelcore:latest voxel-engine
+```
+
+For a private package, sign in to GHCR with read access first. To build locally instead, use the Docker build step below.
+
 ### On Linux
 
-#### Step 1. Build Docker image
+#### Step 1. Build Docker image (skip if pulled above)
 
 ```sh
 docker build -t voxel-engine .
@@ -188,7 +199,7 @@ Launch with:
 .\vcxsrv.exe :0 -multiwindow -ac
 ```
 
-#### Step 2. Build Docker image
+#### Step 2. Build Docker image (skip if pulled above)
 
 ```powershell
 docker build -t voxel-engine .
