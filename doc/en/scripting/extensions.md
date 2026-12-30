@@ -208,3 +208,26 @@ await(co: coroutine) -> result, error
 -- A constant storing the PID of the current engine instance.
 os.pid -> number
 ```
+
+## Debug event history
+
+Start with `--debug-events` only with trusted scripts. All Lua environments can then read recent process logs, including paths and other potentially private data. Without this option `debug.events()` returns no values.
+
+```lua
+local cursor = 0
+local function poll()
+    local batch, next_id, lost = debug.events(cursor, 64, "audio")
+    if not batch then return end
+    cursor = next_id
+    for _, event in ipairs(batch) do
+        print(event.time_us, event.speaker, event.action)
+    end
+end
+```
+
+Call `poll()` periodically. Each reader keeps its own cursor (initially 0). The limit defaults to 64 and accepts 1–256. Omit the filter for all events. The cursor advances past skipped entries. The bus retains 1024 events. `lost` counts overwritten entries since the cursor, before filtering.
+
+Each entry has an increasing `id`, a monotonic timestamp `time_us` in microseconds since bus initialization, and a `kind`.
+
+- `log` includes `source` (up to 128 bytes), `level` and `message` (up to 4096 bytes).
+- `audio` includes `speaker`, `channel`, `volume` and `action` (play, stopped, finished, preempted, reset or shutdown). Playback starts also include `position`. Stop events are recorded when the mixer removes the speaker.

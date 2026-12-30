@@ -10,6 +10,7 @@
 #include "AL/ALAudio.hpp"
 #include "NoAudio.hpp"
 #include "debug/Logger.hpp"
+#include "debug/EventBus.hpp"
 #include "util/ObjectsKeeper.hpp"
 
 static debug::Logger logger("audio");
@@ -357,9 +358,22 @@ void audio::set_listener(
     backend->setListener(position, velocity, lookAt, up);
 }
 
+using AudioAction = debug::AudioEvent::Action;
+
+static void trace_speaker(AudioAction action, speakerid_t id, const Speaker& speaker) {
+    auto& bus = debug::EventBus::instance();
+    if (!bus.isEnabled()) return;
+    // A manually stopped OpenAL source has already been released.
+    auto pos = speaker.isManuallyStopped() ? glm::vec3(0) : speaker.getPosition();
+    bus.push(debug::AudioEvent {
+        action, id, speaker.getChannel(), pos.x, pos.y, pos.z, speaker.getVolume()
+    });
+}
+
 void remove_lower_priority_speaker(int priority) {
     for (auto it = speakers.begin(); it != speakers.end();) {
         if (it->second->getPriority() < priority && it->second->isPaused()) {
+            trace_speaker(AudioAction::PREEMPTED, it->first, *it->second);
             it->second->stop();
             streams.erase(it->first);
             speakers.erase(it);
@@ -369,6 +383,7 @@ void remove_lower_priority_speaker(int priority) {
     }
     for (auto it = speakers.begin(); it != speakers.end();) {
         if (it->second->getPriority() < priority) {
+            trace_speaker(AudioAction::PREEMPTED, it->first, *it->second);
             it->second->stop();
             streams.erase(it->first);
             speakers.erase(it);
@@ -414,6 +429,7 @@ speakerid_t audio::play(
     speaker->setLoop(loop);
     speaker->setRelative(relative);
     speaker->play();
+    trace_speaker(AudioAction::PLAY, id, *speaker);
     return id;
 }
 
@@ -446,6 +462,7 @@ speakerid_t audio::play(
     speaker->setLoop(false);
     speaker->setRelative(relative);
     speaker->play();
+    trace_speaker(AudioAction::PLAY, id, *speaker);
     return id;
 }
 
@@ -537,6 +554,10 @@ void audio::update(double delta) {
             if (foundStream == streams.end() ||
                 speaker->isManuallyStopped() ||
                 foundStream->second->isStopOnEnd()) {
+                trace_speaker(
+                    speaker->isManuallyStopped() ? AudioAction::STOPPED : AudioAction::FINISHED,
+                    it->first, *speaker
+                );
                 streams.erase(it->first);
                 it = speakers.erase(it);
             } else {
@@ -559,6 +580,7 @@ void audio::reset_channel(int index) {
     }
     for (auto& entry : speakers) {
         if (entry.second->getChannel() == index) {
+            trace_speaker(AudioAction::RESET, entry.first, *entry.second);
             entry.second->stop();
         }
     }
@@ -583,6 +605,9 @@ void audio::reset_channel(int index) {
 void audio::close() {
     if (input_device) {
         input_device->stopCapture();
+    }
+    for (const auto& entry : speakers) {
+        trace_speaker(AudioAction::SHUTDOWN, entry.first, *entry.second);
     }
     speakers.clear();
     delete backend;

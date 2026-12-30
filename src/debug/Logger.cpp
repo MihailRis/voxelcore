@@ -1,4 +1,5 @@
 #include "Logger.hpp"
+#include "EventBus.hpp"
 
 #include <chrono>
 #include <ctime>
@@ -83,5 +84,11 @@ void Logger::flush() {
 }
 
 void Logger::log(LogLevel level, std::string message) {
-    write(level, name, std::move(message));
+    write(level, name, message);
+    auto& bus = EventBus::instance();
+    if (bus.isEnabled()) {
+        // Bound memory even for very large script messages.
+        if (message.size() > 4096) message.resize(4096);
+        bus.push(LogEvent {level, name.substr(0, 128), std::move(message)});
+    }
 }
