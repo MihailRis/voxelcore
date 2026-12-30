@@ -43,6 +43,8 @@ body:is_selectable() -> bool
 body:set_selectable(flag: bool)
 ```
 
+The bound entity represents the player in the world. The player's position follows the entity. Components can pass the ID from `entity:get_player()` to the `player` library. For example, the built-in player component reads `player.is_flight(pid)` to set the entity's flight mode. Use `on_player_set(pid)` to initialize player-specific state as soon as the binding takes effect. If the entity no longer exists, `entity:get_player()` returns `nil`.
+
 ## Custom Components
 
 A component is defined as a script in `{pack}/scripts/components/{name}.lua`.
@@ -151,6 +153,15 @@ body:set_elasticity(elasticity: number)
 -- Returns the velocity of the surface the body is on, or {0,0,0}
 body:get_ground_vel() -> vec3
 ```
+
+#### Velocity damping
+
+For a physics step of `dt` seconds, the engine uses `k = body:get_linear_damping()` in the air. While grounded, it uses `k = 10` and keeps the configured value for when the body leaves the ground.
+
+- On each of the X and Z axes, `v = v + (u - v) * dt * k`, where `u` is the ground velocity on that axis. With `dt = 0.02` and `k = 1`, the velocity difference decreases by 2% per step. At `dt * k = 1` the velocities match in one step. Larger products reverse the sign of the difference.
+- On the Y axis, a positive multiplier `m = body:get_vdamping()` gives `vy = vy / (1 + dt * k * m)`. Values of `m <= 0` disable vertical damping.
+
+With `k = 0`, damping has no effect on any axis. Both parameters can exceed 1. Passing `false` to `body:set_vdamping` sets `m = 0`, while `true` sets `m = 1`. A multiplier of 1 uses the full coefficient `k` vertically, and 2 uses `2 * k`. The multiplier has no effect on horizontal motion.
 
 ### Skeleton
 
