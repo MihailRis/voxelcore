@@ -132,10 +132,30 @@ static int l_set_skeleton(lua::State* L) {
     return 0;
 }
 
+static Entities::QueryMode get_query_mode(lua::State* L) {
+    using Mode = Entities::QueryMode;
+    if (lua::isnoneornil(L, 3)) {
+        return Mode::POSITION;
+    }
+    std::string mode = lua::require_string(L, 3);
+    if (mode == "position") {
+        return Mode::POSITION;
+    }
+    if (mode == "intersects") {
+        return Mode::INTERSECTS;
+    }
+    if (mode == "contained") {
+        return Mode::CONTAINED;
+    }
+    throw std::runtime_error("unknown entity query mode: " + mode);
+}
+
 static int l_get_all_in_box(lua::State* L) {
     auto pos = lua::tovec<3>(L, 1);
     auto size = lua::tovec<3>(L, 2);
-    auto found = level->entities->getAllInside(AABB(pos, pos + size));
+    auto found = level->entities->getAllInside(
+        AABB(pos, pos + size), get_query_mode(L)
+    );
     lua::createtable(L, found.size(), 0);
     for (size_t i = 0; i < found.size(); i++) {
         lua::pushinteger(L, found[i]->getUID());
@@ -147,7 +167,7 @@ static int l_get_all_in_box(lua::State* L) {
 static int l_get_all_in_radius(lua::State* L) {
     auto pos = lua::tovec<3>(L, 1);
     auto radius = lua::tonumber(L, 2);
-    auto found = level->entities->getAllInRadius(pos, radius);
+    auto found = level->entities->getAllInRadius(pos, radius, get_query_mode(L));
     lua::createtable(L, found.size(), 0);
     for (size_t i = 0; i < found.size(); i++) {
         lua::pushinteger(L, found[i]->getUID());

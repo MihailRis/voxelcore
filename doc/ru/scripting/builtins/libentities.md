@@ -58,15 +58,23 @@ entities.get_all() -> table
 -- Возвращает таблицу загруженных сущностей по переданному списку UID
 entities.get_all(uids: table<int>) -> table
 
--- Возвращает список UID сущностей, позиции которых попадают в прямоугольную область
--- pos - минимальный угол области
--- size - размер области
-entities.get_all_in_box(pos: vec3, size: vec3) -> table<int>
+-- Поиск в прямоугольной области от pos до pos + size
+entities.get_all_in_box(pos: vec3, size: vec3, [optional] mode: str) -> table<int>
 
--- Возвращает список UID сущностей, позиции которых попадают в радиус
--- center - центр области
--- radius - радиус области
-entities.get_all_in_radius(center: vec3, radius: number) -> table<int>
+-- Поиск в сфере с центром center и радиусом radius
+entities.get_all_in_radius(center: vec3, radius: number, [optional] mode: str) -> table<int>
+```
+
+Обе функции возвращают список UID сущностей. Параметр `mode` задаёт условие отбора.
+
+- `"position"` (по умолчанию) — позиция сущности внутри области. Для прямоугольной области нижние границы включены, верхние исключены. Поверхность сферы включена.
+- `"intersects"` — хотя бы часть хитбокса попадает в область. Касание границы тоже считается пересечением.
+- `"contained"` — весь хитбокс находится внутри области. Он может касаться границы изнутри.
+
+Оба режима проверки хитбокса учитывают масштаб сущности.
+
+```lua
+local nearby = entities.get_all_in_radius({0, 100, 0}, 5, "intersects")
 ```
 
 ```lua

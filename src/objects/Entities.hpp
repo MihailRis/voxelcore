@@ -95,8 +95,15 @@ public:
     void loadEntity(const dv::value& map, Entity& entity);
     void onSave(const Entity& entity);
     bool hasBlockingInside(AABB aabb);
-    std::vector<Entity*> getAllInside(AABB aabb);
-    std::vector<Entity*> getAllInRadius(glm::vec3 center, float radius);
+
+    enum class QueryMode { POSITION, INTERSECTS, CONTAINED };
+
+    std::vector<Entity*> getAllInside(
+        AABB aabb, QueryMode mode = QueryMode::POSITION
+    );
+    std::vector<Entity*> getAllInRadius(
+        glm::vec3 center, float radius, QueryMode mode = QueryMode::POSITION
+    );
     void despawn(entityid_t id);
     void despawn(const std::vector<Entity*>& entities);
     dv::value serialize(const std::vector<Entity*>& entities);
