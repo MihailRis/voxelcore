@@ -210,3 +210,9 @@ block.get_field(
     [optional] index: int = 0
 ) -> the stored value or nil
 ```
+
+## Water in the base pack
+
+Use `block.place(x, y, z, block.index("base:water"), 0)` to start a source. The lower four user bits of `base:water` store the flow state. Zero denotes a permanent source, 1–7 the horizontal distance from a source or waterfall, and 8 falling water. Existing oceans remain still until a neighbour changes. A direct `block.set` bypasses placement events.
+
+Water fills air below first, then spreads across supported surfaces. Breaking the source drains unsupported branches. The simulation uses full blocks and unlimited sources. It processes up to 128 queued cells per world tick and saves pending work in `world:data/base/water-flow.json`. Updates that need a missing chunk resume when it loads.

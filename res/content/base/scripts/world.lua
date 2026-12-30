@@ -17,3 +17,21 @@ function on_block_broken(id, x, y, z, playerid)
         })
     end
 end
+
+local flow = require "base:water_flow"
+
+function on_world_open()
+    flow.open()
+end
+
+function on_world_tick(tps)
+    flow.tick()
+end
+
+function on_chunk_present(x, z)
+    flow.resume(x, z)
+end
+
+function on_world_save()
+    flow.save()
+end
