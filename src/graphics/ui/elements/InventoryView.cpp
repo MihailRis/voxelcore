@@ -590,6 +590,15 @@ std::shared_ptr<Inventory> InventoryView::getInventory() const {
     return inventory;
 }
 
+SlotView* InventoryView::getHoveredSlot() const {
+    for (auto slot : slots) {
+        if (slot->isHover()) {
+            return slot;
+        }
+    }
+    return nullptr;
+}
+
 size_t InventoryView::getSlotsCount() const {
     return slots.size();
 }

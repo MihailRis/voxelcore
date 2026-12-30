@@ -294,18 +294,31 @@ void Hud::updateHotbarControl() {
         }
         player.setChosenSlot(slot);
     }
-    for (
-        int i = static_cast<int>(Keycode::NUM_1); 
-        i <= static_cast<int>(Keycode::NUM_9); 
-        i++
-    ) {
-        int slot = i - static_cast<int>(Keycode::NUM_1);
-        if (slot < size && input.jpressed(static_cast<Keycode>(i))) {
-            player.setChosenSlot(slot);
+    auto selectSlot = [this](int slot) {
+        player.setChosenSlot(slot);
+        if (!inventoryView || !showContentPanel || !contentAccessPanel->isVisible()) {
+            return;
+        }
+        auto source = contentAccess->getHoveredSlot();
+        auto inventory = player.getInventory();
+        if (!source || source->getStack().isEmpty() ||
+            static_cast<size_t>(slot) >= inventory->size()) {
+            return;
+        }
+        auto copy = source->getStack();
+        if (input.pressed(Keycode::LEFT_CONTROL)) {
+            copy.maximizeCount(*frontend.getLevel().content.getIndices());
+        }
+        inventory->getSlot(slot).set(copy);
+    };
+    for (int slot = 0; slot < size && slot < 9; ++slot) {
+        auto key = static_cast<Keycode>(static_cast<int>(Keycode::NUM_1) + slot);
+        if (input.jpressed(key)) {
+            selectSlot(slot);
         }
     }
     if (size > 9 && input.jpressed(Keycode::NUM_0)) {
-        player.setChosenSlot(9);
+        selectSlot(9);
     }
 }
 

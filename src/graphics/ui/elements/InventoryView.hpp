@@ -157,6 +157,7 @@ namespace gui {
         std::shared_ptr<Inventory> getInventory() const;
 
         size_t getSlotsCount() const;
+        SlotView* getHoveredSlot() const;
 
         static const int SLOT_INTERVAL = 4;
         static const int SLOT_SIZE = ITEM_ICON_SIZE;
