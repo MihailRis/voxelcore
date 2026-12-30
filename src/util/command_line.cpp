@@ -8,6 +8,7 @@
 
 #include "engine/EnginePaths.hpp"
 #include "util/ArgsReader.hpp"
+#include "util/platform.hpp"
 #include "engine/Engine.hpp"
 
 namespace fs = std::filesystem;
@@ -127,6 +128,16 @@ static void parse_project_args(util::ArgsReader& reader, CoreParameters& params)
 }
 
 bool parse_cmdline(int argc, char** argv, CoreParameters& params) {
+#ifdef __APPLE__
+    // Finder launches may start in the home directory. Keep a local res
+    // directory for development and let an explicit --res override either.
+    if (!fs::is_directory(params.resFolder)) {
+        auto bundled = platform::get_executable_path().parent_path() / "res";
+        if (fs::is_directory(bundled)) {
+            params.resFolder = bundled;
+        }
+    }
+#endif
     util::ArgsReader reader(argc, argv);
     reader.skip();
     while (reader.hasNext()) {
