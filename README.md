@@ -65,11 +65,11 @@ cmake --build . --parallel
 ### Install libraries
 
 ```sh
-brew install glfw glew glm libpng libvorbis lua luajit libcurl openal-soft freetype
+brew install cmake pkgconf glfw glew glm libpng libvorbis luajit openal-soft freetype openssl@3
 ```
 
 > [!TIP]
-> If Homebrew fails to install `lua`, `luajit`, or `openal-soft`, download, compile, and install them manually.
+> If Homebrew fails to install `luajit` or `openal-soft`, download, compile, and install them manually.
 
 ### Building engine with CMake
 
@@ -81,6 +81,22 @@ cd build
 cmake -DCMAKE_BUILD_TYPE=Release ..
 cmake --build . --parallel
 ```
+
+### Building VoxelCore.app and DMG
+
+```sh
+cmake -S . -B build/app -DCMAKE_BUILD_TYPE=Release -DVOXELENGINE_BUILD_MACOS_APP=ON
+cmake --build build/app --parallel
+cpack --config build/app/CPackConfig.cmake -B build/app/package
+```
+
+The resulting `build/app/package/VoxelCoreMacApp.dmg` contains all the required libraries. The app works on the macOS version it was built on and newer.
+
+> [!NOTE]
+> Worlds, settings and content packs of the app are stored in `~/Library/Application Support/VoxelCore`. To use worlds from an older version, move its `worlds` and `content` folders there.
+
+> [!NOTE]
+> If the build is not notarized, macOS blocks its first launch. To allow it, click **Open Anyway** in **System Settings → Privacy & Security**.
 
 ---
 

@@ -1,0 +1,19 @@
+Drag VoxelCore to the Applications folder and open it from there.
+
+This build is not notarized by Apple, so macOS blocks the first launch.
+You need to allow it once:
+
+  1. Open VoxelCore and close the warning.
+  2. Open System Settings > Privacy & Security.
+  3. Scroll down and click "Open Anyway" next to the message about VoxelCore.
+
+----------------------------------------------------------------------
+
+Перетащите VoxelCore в папку «Программы» (Applications) и запустите оттуда.
+
+Эта сборка не заверена Apple, поэтому первый запуск macOS заблокирует.
+Разрешить его нужно один раз:
+
+  1. Откройте VoxelCore и закройте предупреждение.
+  2. Откройте «Системные настройки» > «Конфиденциальность и безопасность».
+  3. Прокрутите вниз и нажмите «Все равно открыть» рядом с сообщением о VoxelCore.

@@ -13,7 +13,15 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     # specific for vcpkg
     find_package(OpenAL CONFIG REQUIRED)
 else()
-    find_package(OpenAL REQUIRED)
+    if(APPLE AND NOT OPENAL_LIBRARY)
+        # Homebrew does not link openal-soft to its prefix, so the system OpenAL
+        # framework is found instead, which is deprecated and has no AL/al.h
+        find_package(OpenAL CONFIG QUIET
+                     HINTS /opt/homebrew/opt/openal-soft /usr/local/opt/openal-soft)
+    endif()
+    if(NOT TARGET OpenAL::OpenAL)
+        find_package(OpenAL REQUIRED)
+    endif()
     if(NOT TARGET OpenAL::OpenAL)
         add_library(OpenAL::OpenAL UNKNOWN IMPORTED)
         set_target_properties(OpenAL::OpenAL PROPERTIES
@@ -93,6 +101,10 @@ target_link_libraries(
            glm::glm # Need public for src/delegates.hpp, which including to
                     # main.cpp
 )
+
+if(APPLE)
+    target_link_libraries(VoxelCoreSrc PRIVATE "-framework CoreFoundation")
+endif()
 
 target_compile_options(
     VoxelCoreSrc

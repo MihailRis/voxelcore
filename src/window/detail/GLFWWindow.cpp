@@ -509,6 +509,8 @@ public:
     }
 
     void setIcon(const ImageData* image) override {
+#ifndef __APPLE__
+        // macOS windows have no icons, the application bundle icon is used
         if (image == nullptr) {
             glfwSetWindowIcon(window, 0, nullptr);
             return;
@@ -518,6 +520,7 @@ public:
             static_cast<int>(image->getHeight()),
             image->getData()};
         glfwSetWindowIcon(window, 1, &icon);
+#endif
     }
 
     void setSize(int width, int height) {
@@ -715,6 +718,10 @@ std::tuple<
     int height = settings->height.get();
 
     glfwSetErrorCallback(glfw_error_callback);
+#ifdef __APPLE__
+    // keep relative paths valid when running from an application bundle
+    glfwInitHint(GLFW_COCOA_CHDIR_RESOURCES, GLFW_FALSE);
+#endif
     if (glfwInit() == GLFW_FALSE) {
         logger.error() << "failed to initialize GLFW";
         return {nullptr, nullptr};

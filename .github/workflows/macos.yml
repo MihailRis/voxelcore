@@ -19,52 +19,97 @@ on:
 
 jobs:
   build-dmg:
-    runs-on: macos-latest
+    # Libraries from Homebrew require at least the macOS version of the runner,
+    # so the oldest one available should be used here
+    runs-on: macos-15
+    timeout-minutes: 60
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
         with:
           submodules: 'true'
 
       - name: Install dependencies from brew
         run: |
-          brew install glfw glew libpng openal-soft luajit libvorbis googletest glm freetype
+          brew install glfw glew libpng openal-soft luajit libvorbis googletest glm freetype openssl@3 pkgconf
+
+      # Builds are signed ad-hoc if the signing secrets are not available
+      - name: Import signing certificate
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$CERTIFICATE" ]; then
+            echo "SIGN_IDENTITY=-" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(uuidgen)
+          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" \
+            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" \
+            | awk '/Developer ID Application/ { print $2; exit }')
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::MACOS_CERTIFICATE has no Developer ID Application identity"
+            exit 1
+          fi
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
 
       - name: Configure
         run: |
-          cmake -DOPENAL_INCLUDE_DIR=$(brew --prefix openal-soft)/include \
-           -DOPENAL_LIBRARY=$(brew --prefix openal-soft)/lib/libopenal.dylib \
-           -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVOXELENGINE_BUILD_TESTS=ON -DVOXELENGINE_BUILD_APPDIR=1 -DVC_BUILD_NAME="${{ inputs.build_name }}" -DVC_VERSION_PATCH="${{ inputs.version_patch }}"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+            -DVOXELENGINE_BUILD_TESTS=ON \
+            -DVOXELENGINE_BUILD_MACOS_APP=ON \
+            -DVOXELENGINE_MACOS_SIGN_IDENTITY="$SIGN_IDENTITY" \
+            -DVC_BUILD_NAME="${{ inputs.build_name }}" \
+            -DVC_VERSION_PATCH="${{ inputs.version_patch }}"
 
       - name: Build
-        run: |
-          cmake --build build -t install
+        run: cmake --build build --parallel "$(sysctl -n hw.ncpu)"
 
-      - name: Make fix_dylibs.sh executable
-        run: chmod +x dev/fix_dylibs.sh
-
-      - name: Fix dylibs
-        run: ./dev/fix_dylibs.sh VoxelCore Release build
+      - name: Create DMG
+        run: cpack --config build/CPackConfig.cmake -B build/package
 
       - name: Run tests
         run: ctest --output-on-failure --test-dir build
 
+      # Test exactly what users get
+      - name: Install app from DMG
+        run: |
+          hdiutil attach build/package/VoxelCoreMacApp.dmg -nobrowse -mountpoint "$RUNNER_TEMP/dmg"
+          cp -R "$RUNNER_TEMP/dmg/VoxelCore.app" "$RUNNER_TEMP/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+
       - name: Run engine tests
         timeout-minutes: 5
         run: |
-          chmod +x build/VoxelCore
-          chmod +x AppDir/usr/bin/vctest
-          AppDir/usr/bin/vctest -e build/VoxelCore -d dev/tests -u build --output-always --debugger "lldb -batch -o 'run' -o 'thread backtrace all' -o 'quit' -- "
-      - name: Create DMG
+          mkdir vctest-run
+          build/vctest/vctest -e "$RUNNER_TEMP/VoxelCore.app/Contents/MacOS/VoxelCore" -d dev/tests -u vctest-run --output-always --debugger "lldb -batch -o 'run' -o 'thread backtrace all' -o 'quit' -- "
+
+      - name: Notarize DMG
+        if: env.SIGN_IDENTITY != '-'
+        env:
+          APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+          APP_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
         run: |
-          mkdir VoxelCoreDmgContent
-          cp -r build/res VoxelCoreDmgContent/
-          cp -r build/VoxelCore VoxelCoreDmgContent/
-          cp -r build/libs VoxelCoreDmgContent/libs
-          hdiutil create VoxelCoreMacApp.dmg -volname "VoxelCore" -srcfolder VoxelCoreDmgContent -ov -format UDZO
+          DMG=build/package/VoxelCoreMacApp.dmg
+          codesign --sign "$SIGN_IDENTITY" --timestamp "$DMG"
+          xcrun notarytool submit "$DMG" --wait --apple-id "$APPLE_ID" \
+            --team-id "$TEAM_ID" --password "$APP_PASSWORD"
+          xcrun stapler staple "$DMG"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: VoxelCoreMacOs
-          path: VoxelCoreMacApp.dmg
+          path: build/package/VoxelCoreMacApp.dmg
