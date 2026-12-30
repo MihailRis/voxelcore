@@ -1,0 +1,11 @@
+#!/bin/sh
+# Advisory only. Keep the original message and never block the commit.
+subject=$(sed -n '/^[[:space:]]*#/d; /^[[:space:]]*$/d; p; q' "$1")
+case "$subject" in
+    "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+if ! printf '%s\n' "$subject" | grep -Eiq '^(perf|optimize|add|feat|api|change|update|fix)(\([^)]+\))?!?([: ]|$)'; then
+    echo "Changelog hint: start the subject with perf, add, api, change or fix." >&2
+fi
+exit 0
