@@ -7,6 +7,7 @@
 #include "alutil.hpp"
 #include "util/stringutil.hpp"
 #include "../MemoryPCMStream.hpp"
+#include "../NightMode.hpp"
 
 static debug::Logger logger("al-audio");
 
@@ -63,6 +64,7 @@ ALSound::ALSound(
 )
     : al(al), buffer(buffer) {
     duration = pcm->getDuration();
+    level = measure_level(pcm->data, pcm->bitsPerSample, pcm->channels, pcm->sampleRate);
     if (keepPCM) {
         this->pcm = pcm;
     }
@@ -80,7 +82,7 @@ std::unique_ptr<Speaker> ALSound::newInstance(int priority, int channel) const {
     }
     AL_CHECK(alSourcei(source, AL_BUFFER, buffer));
 
-    auto speaker = std::make_unique<ALSpeaker>(al, source, priority, channel);
+    auto speaker = std::make_unique<ALSpeaker>(al, source, priority, channel, level);
     speaker->duration = duration;
     return speaker;
 }
@@ -328,8 +330,16 @@ void ALStream::setStopOnEnd(bool flag) {
     stopOnEnd = flag;
 }
 
-ALSpeaker::ALSpeaker(ALAudio* al, uint source, int priority, int channel)
-    : al(al), priority(priority), channel(channel), source(source) {
+float ALAudio::getNightMode() const {
+    return settings.nightMode.get();
+}
+
+float ALSpeaker::mixerGain(const Channel* channel) const {
+    return night_gain(volume, level, al->getNightMode()) * channel->getVolume();
+}
+
+ALSpeaker::ALSpeaker(ALAudio* al, uint source, int priority, int channel, float level)
+    : al(al), priority(priority), channel(channel), level(level), source(source) {
 }
 
 ALSpeaker::~ALSpeaker() {
@@ -340,7 +350,7 @@ ALSpeaker::~ALSpeaker() {
 
 void ALSpeaker::update(const Channel* channel) {
     if (source == 0) return;
-    float gain = this->volume * channel->getVolume();
+    float gain = mixerGain(channel);
     AL_CHECK(alSourcef(source, AL_GAIN, gain));
 
     if (!paused) {
@@ -399,7 +409,7 @@ void ALSpeaker::play() {
     AL_CHECK(alSourcef(
         source,
         AL_GAIN,
-        volume * channel->getVolume()
+        mixerGain(channel)
     ));
     if (al->useEffects && channel->isEffectsApplied()) {
         AL_CHECK(alSource3i(source, AL_AUXILIARY_SEND_FILTER, al->effectSlots[0], 0, al->filters[0]));

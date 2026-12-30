@@ -74,6 +74,7 @@ function on_open()
         end)
     end
     create_trackbar_setting("audio.volume-master", "Master Volume", 0.01)
+    create_trackbar_setting("audio.night-mode", "Night mode", 0.01)
     create_trackbar_setting("audio.volume-regular", "Regular Sounds", 0.01)
     create_trackbar_setting("audio.volume-ui", "UI Sounds", 0.01)
     create_trackbar_setting("audio.volume-ambient", "Ambient", 0.01)

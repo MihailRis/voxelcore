@@ -25,6 +25,7 @@ namespace audio {
     class ALSound : public Sound {
         ALAudio* al;
         uint buffer;
+        float level;
         std::shared_ptr<PCM> pcm;
         duration_t duration;
     public:
@@ -121,6 +122,8 @@ namespace audio {
         int priority;
         int channel;
         float volume = 0.0f;
+        float level;
+        float mixerGain(const Channel* channel) const;
     public:
         ALStream* stream = nullptr;
         bool manuallyStopped = true;
@@ -128,7 +131,7 @@ namespace audio {
         uint source;
         duration_t duration = 0.0f;
 
-        ALSpeaker(ALAudio* al, uint source, int priority, int channel);
+        ALSpeaker(ALAudio* al, uint source, int priority, int channel, float level = 0.0f);
         ~ALSpeaker();
 
         void update(const Channel* channel) override;
@@ -197,6 +200,7 @@ namespace audio {
         );
         ~ALAudio();
 
+        float getNightMode() const;
         uint getFreeSource();
         uint getFreeBuffer();
         void freeSource(uint source);

@@ -12,6 +12,7 @@ struct AudioSettings {
     FlagSetting enabled {true};
     FlagSetting recordingEnabled {false};
     
+    NumberSetting nightMode {0.0f, 0.0f, 1.0f, setting_format::percent};
     NumberSetting volumeMaster {1.0f, 0.0f, 1.0f, setting_format::percent};
     NumberSetting volumeRegular {1.0f, 0.0f, 1.0f, setting_format::percent};
     NumberSetting volumeUI {1.0f, 0.0f, 1.0f, setting_format::percent};

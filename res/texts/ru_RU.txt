@@ -104,6 +104,7 @@ settings.Load Speed=Скорость Загрузки
 settings.Master Volume=Общая Громкость
 settings.Mouse Sensitivity=Чувствительность Мыши
 settings.Music=Музыка
+settings.Night mode=Ночной режим
 settings.Regular Sounds=Обычные Звуки
 settings.UI Sounds=Звуки Интерфейса
 settings.V-Sync=Вертикальная Синхронизация
