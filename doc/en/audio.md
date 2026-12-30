@@ -279,3 +279,9 @@ local pitch = 1.0
 local channel = "ui"
 audio.play_stream_2d(stream_name, volume, pitch, channel)
 ```
+
+## Night mode
+
+The Night mode slider controls `audio.night-mode` from 0 (default, original mix) to 1 (strongest compression). OpenAL measures the loudest 50 ms RMS window of each buffered sound once at load time. At 100%, a 20 dB increase above −20 dBFS becomes a 5 dB increase. Quieter sounds keep their original gain.
+
+The setting affects playing and newly started sounds before channel volume and distance attenuation. It leaves stream playback, microphone capture and the volume reported to scripts unchanged. This adjusts differences between effects, without tracking peaks within an individual recording.

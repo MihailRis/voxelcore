@@ -16,6 +16,7 @@ end
 
 function reset_audio()
 	reset_setting("audio.volume-master")
+    reset_setting("audio.night-mode")
     reset_setting("audio.volume-regular")
     reset_setting("audio.volume-ui")
     reset_setting("audio.volume-ambient")
