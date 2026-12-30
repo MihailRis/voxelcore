@@ -257,7 +257,19 @@ For composite hitboxes, the *hitboxes* property is used - an array of hitboxes, 
 
 ### *grounded*
 
-Block may only be placed on a solid block and is destroyed when the block below is destroyed.
+When true, the block requires solid support for placement and breaks when it loses support. The support direction rotates with the block. For example, a wall-mounted torch with the `pipe` profile relies on the wall.
+
+### *ground-direction*
+
+Selects the supporting face in local coordinates. Allowed values are `"-x"`, `"+x"`, `"-y"` (default), `"+y"`, `"-z"` and `"+z"`. For example, a panel can rely on a wall on its local negative Z side.
+
+```json
+{
+    "grounded": true,
+    "rotation": "pane",
+    "ground-direction": "-z"
+}
+```
 
 ### *selectable*
 
@@ -307,7 +319,7 @@ Defines the behavior of the extended grounded block. Available behavior options:
 
 - "partial" - at least one segment must be grounded (default)
 - "complete" - all segments must be grounded
-- "origin" - origin segment must be grounded
+- "origin" - the segment at the origin projected onto the support face must be supported
 
 
 ## Block fields

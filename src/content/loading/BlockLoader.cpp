@@ -259,6 +259,17 @@ template<> void ContentUnitLoader<Block>::loadUnit(
     root.at("breakable").get(def.breakable);
     root.at("selectable").get(def.selectable);
     root.at("grounded").get(def.grounded);
+    if (root.has("ground-direction")) {
+        const auto& face = root["ground-direction"].asString();
+        if (face.size() != 2 || (face[0] != '+' && face[0] != '-') ||
+            face[1] < 'x' || face[1] > 'z') {
+            throw std::runtime_error(
+                def.name + ": invalid ground-direction " + util::quote(face)
+            );
+        }
+        def.groundDirection = glm::ivec3(0);
+        def.groundDirection[face[1] - 'x'] = face[0] == '+' ? 1 : -1;
+    }
     root.at("hidden").get(def.hidden);
     root.at("abstract").get(def.abstract);
     root.at("picking-item").get(def.pickingItem);

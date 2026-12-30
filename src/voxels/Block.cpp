@@ -155,6 +155,8 @@ void Block::cloneTo(Block& dst) {
     dst.rotatable = rotatable;
     dst.uvLock = uvLock;
     dst.grounded = grounded;
+    dst.groundDirection = groundDirection;
+    dst.groundingBehaviour = groundingBehaviour;
     dst.hidden = hidden;
     dst.rotations = rotations;
     dst.pickingItem = pickingItem;

@@ -254,9 +254,9 @@ public:
     /// when the block is rotated
     bool uvLock = false;
 
-    /// @brief Can the block exist without physical support be a solid block
-    /// below
+    /// @brief Require a solid neighbour on the specified local face.
     bool grounded = false;
+    glm::ivec3 groundDirection {0, -1, 0};
 
     /// @brief Makes block abstract
     bool abstract = false;
@@ -376,5 +376,7 @@ public:
 };
 
 inline glm::ivec3 get_ground_direction(const Block& def, int rotation) {
-    return -def.rotations.variants[rotation].axes[1];
+    const auto& axes = def.rotations.variants[rotation].axes;
+    const auto& dir = def.groundDirection;
+    return axes[0] * dir.x + axes[1] * dir.y + axes[2] * dir.z;
 }
