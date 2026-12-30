@@ -1,3 +1,5 @@
+local pack_search = require "core:pack_search"
+
 local packs_installed = {}
 local pack_open = {}
 local PARSERS = {
@@ -28,7 +30,7 @@ function place_pack(panel, packinfo, callback)
 end
 
 function refresh_search()
-    local search_text = document.search_textbox.text:lower()
+    local score = pack_search(document.search_textbox.text)
     local visible = 0
     local interval = 4
     local step = -1
@@ -40,7 +42,7 @@ function refresh_search()
         local pos = content.pos
         local size = content.size
 
-        if title:lower():find(search_text) or id:lower():find(search_text) or search_text == '' then
+        if score(id, title) > 0 then
             content.enabled = true
             content.pos = {pos[1], visible * (size[2] + interval) - step}
             visible = visible + 1

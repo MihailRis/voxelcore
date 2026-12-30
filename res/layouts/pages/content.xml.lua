@@ -1,3 +1,5 @@
+local pack_search = require "core:pack_search"
+
 function on_open(params)
     if params then
         mode = params.mode
@@ -62,22 +64,18 @@ end
 
 
 function refresh_search()
-    local search_text = document.search_textbox.text:lower()
+    local score = pack_search(document.search_textbox.text)
 
     local new_included = table.copy(packs_included)
     local new_excluded = table.copy(packs_excluded)
 
-    local function score(pack_id, pack_name)
-        if pack_name:lower():find(search_text) or pack_id:lower():find(search_text) then
-            return 1
-        end
-        return 0
+    local scores = {}
+    for id, info in pairs(packs_info) do
+        scores[id] = score(id, info[2])
     end
 
     local function sorting(a, b)
-        local score_a = score(a, packs_info[a][2])
-        local score_b = score(b, packs_info[b][2])
-
+        local score_a, score_b = scores[a], scores[b]
         if score_a ~= score_b then
             return score_a > score_b
         else
