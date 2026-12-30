@@ -59,15 +59,23 @@ entities.get_all() -> table
 -- Returns a table of loaded entities based on the passed list of UIDs
 entities.get_all(uids: array<int>) -> table
 
--- Returns a list of UIDs of entities with origin inside the rectangular area
--- pos - minimal area corner
--- size - area size
-entities.get_all_in_box(pos: vec3, size: vec3) -> array<int>
+-- Search the box from pos to pos + size
+entities.get_all_in_box(pos: vec3, size: vec3, [optional] mode: str) -> array<int>
 
--- Returns a list of UIDs of entities with origin inside the radius
--- center - center of the area
--- radius - radius of the area
-entities.get_all_in_radius(center: vec3, radius: number) -> array<int>
+-- Search a sphere of the given center and radius
+entities.get_all_in_radius(center: vec3, radius: number, [optional] mode: str) -> array<int>
+```
+
+Both functions return a list of entity UIDs. The optional `mode` selects which entities to include.
+
+- `"position"` (default) checks the entity origin. A box includes its lower bounds and excludes its upper bounds. A sphere includes its surface.
+- `"intersects"` includes a hitbox if any part overlaps the region. Touching the boundary counts.
+- `"contained"` requires the entire hitbox to lie inside the region. It may touch the boundary from within.
+
+Both hitbox modes account for entity scale.
+
+```lua
+local nearby = entities.get_all_in_radius({0, 100, 0}, 5, "intersects")
 ```
 
 ```lua

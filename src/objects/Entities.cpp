@@ -417,20 +417,52 @@ bool Entities::hasBlockingInside(AABB aabb) {
     return false;
 }
 
-std::vector<Entity*> Entities::getAllInside(AABB aabb) {
+static glm::vec3 query_half_size(Entity& entity) {
+    // Use the current transform even before the next physics update.
+    return entity.getRigidbody().hitbox.halfsize * glm::abs(entity.getTransform().size);
+}
+
+std::vector<Entity*> Entities::getAllInside(AABB aabb, QueryMode mode) {
+    aabb.fix();
     std::vector<Entity*> collected;
     for (const auto& [uid, entity] : entities) {
-        if (!entity->getID().destroyFlag && aabb.contains(entity->getTransform().pos)) {
+        if (entity->getID().destroyFlag) {
+            continue;
+        }
+        const auto& pos = entity->getTransform().pos;
+        if (mode == QueryMode::POSITION) {
+            if (aabb.contains(pos)) {
+                collected.push_back(entity.get());
+            }
+            continue;
+        }
+        auto half = query_half_size(*entity);
+        AABB bounds(pos - half, pos + half);
+        bool matches = mode == QueryMode::INTERSECTS
+            ? aabb.intersects(bounds)
+            : glm::all(glm::lessThanEqual(aabb.a, bounds.a)) &&
+              glm::all(glm::greaterThanEqual(aabb.b, bounds.b));
+        if (matches) {
             collected.push_back(entity.get());
         }
     }
     return collected;
 }
 
-std::vector<Entity*> Entities::getAllInRadius(glm::vec3 center, float radius) {
+std::vector<Entity*> Entities::getAllInRadius(
+    glm::vec3 center, float radius, QueryMode mode
+) {
     std::vector<Entity*> collected;
     for (const auto& [uid, entity] : entities) {
-        if (glm::distance2(entity->getTransform().pos, center) <= radius * radius) {
+        auto offset = entity->getTransform().pos - center;
+        if (mode != QueryMode::POSITION) {
+            // Distance to the nearest point or the farthest corner of the box.
+            auto half = query_half_size(*entity);
+            offset = mode == QueryMode::INTERSECTS
+                ? glm::max(glm::abs(offset) - half, glm::vec3(0.0f))
+                : glm::abs(offset) + half;
+        }
+        if (glm::length2(offset) <= radius * radius) {
             collected.push_back(entity.get());
         }
     }
